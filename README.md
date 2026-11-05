@@ -28,7 +28,8 @@ carry-lookahead adder.
 
 ```bash
 python scripts/01_gen_transistor_data.py   # Part A datasets -> data/*.csv (~5 min on 16 cores)
-python scripts/02_data_check.py            # Kirchhoff check + trend plots -> results/
+python scripts/02_data_check.py            # Kirchhoff check + dataset trend plots -> results/
+python scripts/02b_trend_sweeps.py         # report-quality trend plots (controlled SPICE sweeps, ~5 s)
 ```
 
 ## Work split
