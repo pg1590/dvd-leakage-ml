@@ -80,7 +80,9 @@ gate/body resistor. At V ≈ VDD that drop is below double precision, so Ig come
 Scripts (run in order from the repo root):
 1. `python scripts/01_gen_transistor_data.py` writes `data/{nmos_on,nmos_off,pmos_on,pmos_off}.csv` (4 × 10k rows,
    about 1 min per case) and example netlists to `netlists/transistor/`.
-2. `python scripts/02_data_check.py` writes the Kirchhoff table and trend plots to `results/`.
+2. `python scripts/02_data_check.py` writes the Kirchhoff table and dataset trend plots to `results/`.
+3. `python scripts/02b_trend_sweeps.py` writes report-quality trend plots from controlled sweeps
+   (`results/figures/report_trend_*`). Numbers and explanations for the report are in `docs/report_notes.md`.
 
 ## Data facts (from the generated CSVs)
 
@@ -88,6 +90,8 @@ Scripts (run in order from the repo root):
 - Id and Is change sign whenever Vd and Vs swap, because Vd and Vs are both random in [0, VDD]. Predict sign and
   magnitude separately (or predict log|I| and take the sign from Vd−Vs).
 - Magnitudes span about 1e-23 A (NMOS OFF Ig) to about 1e-4 A (ON Id). Use log10|I|, and measure errors relative.
+- PMOS OFF has about 2e-12 A of gate-to-drain tunnelling (Vg = VDD, Vd = 0) that does not depend on temperature;
+  NMOS OFF gate current is negligible. This matters for gate-level leakage.
 - `results/tables/current_ranges.csv` gives the min, median, max and negative fraction of every current per case.
 
 ## Hard rules
