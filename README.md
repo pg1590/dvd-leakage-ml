@@ -1,0 +1,59 @@
+# ML-Driven PVT-Aware Leakage Estimation
+
+Digital VLSI Design course project, **Team 35 ("Deepak Kalal")**:
+Aryan Shrivastava, Prakhar Gupta, Nilavra Ghosh, Kiruba Pandi Selvakumar.
+
+We predict the leakage current of CMOS circuits under process, voltage and temperature variation with ML models
+trained on single-transistor SPICE data. We then check those predictions against SPICE for gates and for a 3-bit
+carry-lookahead adder.
+
+**Assignment:** 16nm LP model (`models/16nm_LP.pm`), VDD = 0.9 V, test circuit = 3-bit CLA adder.
+
+## Repo contents
+
+| Path | What |
+|---|---|
+| `CLAUDE.md` | Full project context, conventions and rules. Read this first; Claude Code loads it automatically |
+| `docs/spec.pdf` | Official project spec |
+| `docs/slides_annotated.pdf` | TA slides: stack/internal-node method, leakage equations |
+| `docs/ta_example_22n_NMOS_ON.net` | TA's example netlist (reference only; wrong options/paths for us) |
+| `models/16nm_LP.pm` | Our assigned PTM model file |
+
+## Setup
+
+- ngspice-36 (`ngspice -v`)
+- Python 3 (requirements to be added)
+
+## Work split
+
+| Person | Part |
+|---|---|
+| Prakhar | Repo, SPICE runner, Part A data generation and data checks |
+| Aryan | Part A ML models |
+| Kiruba | Part B gates |
+| Nilu | Part C CLA and report |
+
+## Status
+
+| Item | Owner | Status |
+|---|---|---|
+| Repo setup | Prakhar | done |
+| SPICE runner + verified NMOS ON sample | Prakhar | todo |
+| Transistor datasets (4 × 10k CSVs) | Prakhar | todo |
+| Data check (Kirchhoff + 3 trend plots) | Prakhar | todo |
+| Model comparison table + final models | Aryan | todo |
+| Gate netlists + 200 corners | Kiruba | todo |
+| Gate SPICE reference (18 × 200) | Kiruba | todo |
+| Gate ML prediction + results table | Kiruba | todo |
+| CLA design + netlist | Nilu | todo |
+| CLA SPICE reference (128 × 200) | Nilu | todo |
+| CLA ML prediction + results | Nilu | todo |
+| Report | All | todo |
+
+## Workflow
+
+1. `git pull` before starting work.
+2. Create a branch: `git checkout -b <name>/<topic>`, e.g. `aryan/model-comparison`.
+3. Commit small and often, then push and open a PR into `main`.
+4. Update the status table above when you finish something.
+5. Record team decisions in `docs/decisions.md`.
