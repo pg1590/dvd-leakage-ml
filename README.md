@@ -22,7 +22,14 @@ carry-lookahead adder.
 ## Setup
 
 - ngspice-36 (`ngspice -v`)
-- Python 3 (requirements to be added)
+- Python 3.10+: `pip install -r requirements.txt`
+
+## Run order (from repo root)
+
+```bash
+python scripts/01_gen_transistor_data.py   # Part A datasets -> data/*.csv (~5 min on 16 cores)
+python scripts/02_data_check.py            # Kirchhoff check + trend plots -> results/
+```
 
 ## Work split
 
@@ -38,9 +45,9 @@ carry-lookahead adder.
 | Item | Owner | Status |
 |---|---|---|
 | Repo setup | Prakhar | done |
-| SPICE runner + verified NMOS ON sample | Prakhar | todo |
-| Transistor datasets (4 × 10k CSVs) | Prakhar | todo |
-| Data check (Kirchhoff + 3 trend plots) | Prakhar | todo |
+| SPICE runner + verified NMOS ON sample | Prakhar | done (`src/leakml/`) |
+| Transistor datasets (4 × 10k CSVs) | Prakhar | done (`data/`) |
+| Data check (Kirchhoff + 3 trend plots) | Prakhar | done (`results/`) |
 | Model comparison table + final models | Aryan | todo |
 | Gate netlists + 200 corners | Kiruba | todo |
 | Gate SPICE reference (18 × 200) | Kiruba | todo |

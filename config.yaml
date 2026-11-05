@@ -1,0 +1,29 @@
+# Single source of truth for our assignment and shared settings. Do not hardcode these elsewhere.
+team: 35
+model_file: models/16nm_LP.pm
+vdd_nominal: 0.9          # V
+vdd_variation: 0.10       # VDD ~ U(0.9*(1-0.1), 0.9*(1+0.1))
+lmin: 16.0e-9             # m, channel length L = Lmin
+w_min_mult: 1             # W ~ U(1*Lmin, 8*Lmin)
+w_max_mult: 8
+temp_range: [-40.0, 125.0]  # degC
+process_params: [vth0, toxe, ndep, u0, xj]
+process_variation: 0.10   # each param ~ U(nominal*(1-0.1), nominal*(1+0.1)); NMOS and PMOS separate
+
+# Applied to every rendered model card (Parts A, B, C). rgatemod/rbodymod add tiny gate/body resistors whose
+# voltage drop is below double precision at V~VDD, which quantizes Ig/Ib in steps of ~1e-16 A. Turning them off
+# changes Id/Is/Ib by <1e-8 relative and makes Ig/Ib exact. See docs/decisions.md.
+model_numeric_overrides: {rgatemod: 0, rbodymod: 0}
+
+spice_options: ".options gmin=1e-18 abstol=1e-18 reltol=1e-6 vntol=1e-9"
+
+seeds:
+  transistor_data: 35     # Part A sampling (each case offsets this by its index)
+  split: 35               # train/val/test split
+  corners: 3535           # Part B/C 200 corners
+
+transistor_data:
+  n_samples: 10000
+  cases: [nmos_on, nmos_off, pmos_on, pmos_off]
+
+n_corners: 200
