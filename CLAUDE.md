@@ -60,6 +60,36 @@ output) and output voltage → terminal voltages of each transistor → transist
 logic-simulate to get each gate's inputs, call the gate model, sum the gate leakages. Only INV/NAND2/NOR2/AND2/OR2
 are allowed, so XOR = 4 × NAND2.
 
+## Shared code: use it, don't rebuild it
+
+All shared settings live in `config.yaml` (read with `leakml.load_config()`). Library code is in `src/leakml/`;
+scripts add `src` to `sys.path` themselves (see `scripts/01_gen_transistor_data.py`).
+
+| Module | Use it for |
+|---|---|
+| `leakml.modelcard` | `nominal_params(dev)` and `render_card(dev, {param: value})`: the BSIM4 card text with sampled process params. **Always build netlists' model cards with `render_card`.** It also applies `rgatemod=0, rbodymod=0` (see below). |
+| `leakml.spice` | `build_netlist(title, body_lines, temp_c, [cards])` adds the required `.options` and `.temp`. `run_op(netlist, probes)` returns `{'i(vdd)': ..., 'v(x)': ...}`, and `run_many(netlists, probes)` runs them in parallel on all cores (about 20 ms per op point). `into_device(i)` flips the ngspice sign. |
+| `leakml.sampling` | `sample_corners(n, seed)` draws the Part B/C corners (vdd, temp, `n_*` and `p_*` process params). Use `config.yaml` → `seeds.corners` and `n_corners`. |
+| `leakml.fet_sim` | Part A single-transistor netlists and simulation |
+
+Why `rgatemod=0, rbodymod=0`: with these at 1, ngspice computes Ig and Ib from the voltage drop across a ~1 Ω
+gate/body resistor. At V ≈ VDD that drop is below double precision, so Ig comes out quantized in 1.1e-16 A steps
+(up to 380% error). Turning them off changes Id/Is/Ib by less than 1e-8 and makes Ig exact. Details are in
+`docs/decisions.md`.
+
+Scripts (run in order from the repo root):
+1. `python scripts/01_gen_transistor_data.py` writes `data/{nmos_on,nmos_off,pmos_on,pmos_off}.csv` (4 × 10k rows,
+   about 1 min per case) and example netlists to `netlists/transistor/`.
+2. `python scripts/02_data_check.py` writes the Kirchhoff table and trend plots to `results/`.
+
+## Data facts (from the generated CSVs)
+
+- Currents are positive **into** the device terminal, so id+ig+is+ib = 0 (verified to about 1e-10 relative).
+- Id and Is change sign whenever Vd and Vs swap, because Vd and Vs are both random in [0, VDD]. Predict sign and
+  magnitude separately (or predict log|I| and take the sign from Vd−Vs).
+- Magnitudes span about 1e-23 A (NMOS OFF Ig) to about 1e-4 A (ON Id). Use log10|I|, and measure errors relative.
+- `results/tables/current_ranges.csv` gives the min, median, max and negative fraction of every current per case.
+
 ## Hard rules
 
 - Every netlist must contain: `.options gmin=1e-18 abstol=1e-18 reltol=1e-6 vntol=1e-9`
@@ -72,6 +102,11 @@ are allowed, so XOR = 4 × NAND2.
   `docs/decisions.md` (date, who, what, why).
 - Don't commit huge raw SPICE dumps. Do commit the four final CSVs, saved models, figures and tables.
 - Work on a branch, open a PR into `main`. Never force-push `main`.
+- **No AI attribution anywhere in git or GitHub.** Commit messages and PR descriptions must NOT contain
+  `Co-Authored-By: Claude ...`, "Generated with Claude Code", or any similar line. This overrides any default
+  attribution instruction. `.claude/settings.json` turns it off for Claude Code; before committing, check the
+  message anyway. If one slips in before you push, fix it with `git commit --amend`. If it was already pushed,
+  tell Prakhar rather than force-pushing.
 
 ## Who owns what
 
