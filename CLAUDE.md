@@ -121,13 +121,31 @@ Scripts (run in order from the repo root):
 | Kiruba | Part B: gate netlists, 200 corners, gate SPICE reference, gate ML composition, gate results |
 | Nilu | Part C: CLA design and netlist, CLA SPICE, hierarchical ML composition, report assembly |
 
+## Leakage definition (confirmed by the TA, 2026-11-07)
+
+"Gate leakage" in the spec means the leakage of the whole **logic gate** (INV, NAND2, ...): subthreshold, gate-oxide
+and body leakage together, not just the transistor gate current Ig.
+
+**Leakage = total current flowing into the circuit from every node held at VDD**: the VDD rail plus every input at
+logic 1. This equals static power / VDD.
+
+- **SPICE (Parts B and C):** give each input its own voltage source (never tie an input to the VDD rail), so you
+  can read its current. Then
+  `I_leak = -I(Vdd) - sum(I(Vin_k) for inputs k at logic 1)`.
+  Always save `I(Vdd)` and every input-source current as **separate columns** as well as the total.
+- **ML:** `I_leak = sum` of the predicted current flowing *into* the device over every transistor terminal (d, g, s or
+  b) connected to the VDD rail or to an input at logic 1. Internal nodes and outputs are not sources, so they are not
+  counted.
+- **CLA (Part C):** the same rule applies to the primary inputs A2..0, B2..0 and Cin. Wires between gates are not
+  sources. Building the CLA from gate models means summing each gate's leakage as defined above, with each gate's
+  inputs treated as ideal 0/VDD sources (the spec's stated assumption).
+- **Why it matters:** in this 16nm LP process the biggest leakage at room temperature is gate-oxide tunnelling
+  through ON transistors. For an INV with A=1 at 27 °C, the VDD rail supplies only 3.1e-12 A while the input source
+  supplies 1.31e-10 A. Using VDD-only would miss about 98%.
+
 ## Open decisions (resolve, then move into docs/decisions.md)
 
-- Definition of "gate leakage": VDD-source current only, or total including input-source gate currents. Ask the TA.
-  SPICE and ML must use the same definition.
 - Transistor widths used inside gates and the CLA (must be within 1–8 × Lmin).
-- Current sign convention (proposal: positive = current flowing *into* the device terminal; note ngspice's
-  `I(Vx)` is positive flowing into the source's + node, so it may need a sign flip).
 
 ## Timeline
 
