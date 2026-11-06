@@ -143,9 +143,15 @@ logic 1. This equals static power / VDD.
   through ON transistors. For an INV with A=1 at 27 °C, the VDD rail supplies only 3.1e-12 A while the input source
   supplies 1.31e-10 A. Using VDD-only would miss about 98%.
 
+## Gate sizing (decided 2026-11-07)
+
+Every transistor in every logic gate and in the CLA uses **NMOS W = 2·Lmin = 32 nm** and **PMOS W = 4·Lmin = 64 nm**,
+with L = Lmin = 16 nm. Read these from `config.yaml` → `gate_sizing` (`wn_mult`, `wp_mult`) times `lmin`; don't
+hardcode them. Use the same widths in the SPICE netlists and in the ML transistor-model calls.
+
 ## Open decisions (resolve, then move into docs/decisions.md)
 
-- Transistor widths used inside gates and the CLA (must be within 1–8 × Lmin).
+- None right now. Add new ones here.
 
 ## Timeline
 

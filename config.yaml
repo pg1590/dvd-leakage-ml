@@ -27,3 +27,9 @@ transistor_data:
   cases: [nmos_on, nmos_off, pmos_on, pmos_off]
 
 n_corners: 200
+
+# Transistor sizing inside every logic gate and the CLA (Parts B and C), as multiples of lmin.
+# NMOS 2*Lmin = 32 nm, PMOS 4*Lmin = 64 nm (PMOS ~2x wider to roughly balance pull-up / pull-down strength).
+gate_sizing:
+  wn_mult: 2
+  wp_mult: 4
