@@ -18,6 +18,10 @@ carry-lookahead adder.
 | `docs/slides_annotated.pdf` | TA slides: stack/internal-node method, leakage equations |
 | `docs/ta_example_22n_NMOS_ON.net` | TA's example netlist (reference only; wrong options/paths for us) |
 | `models/16nm_LP.pm` | Our assigned PTM model file |
+| `src/leakml/` | Shared library (SPICE runner, sampling, gates, Part A ML, `predict` interface) |
+| `data/` | Part A datasets (4 × 10k + 4 × 3k rail-focused), Part B corners and gate SPICE reference |
+| `models/ml/` | Trained transistor models (one per case) |
+| `results/tables/`, `results/figures/` | Data checks, model comparison, test metrics, parity plots, gate tables |
 
 ## Setup
 
