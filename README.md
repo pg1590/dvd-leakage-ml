@@ -21,8 +21,10 @@ carry-lookahead adder.
 
 ## Setup
 
-- ngspice-36 (`ngspice -v`)
-- Python 3.10+: `pip install -r requirements.txt`
+- ngspice-36 (`ngspice -v`). ngspice-45 gives identical results (checked to 5e-10 relative); without a system
+  install, `nix shell --inputs-from <librelane checkout> nixpkgs#ngspice` provides it
+- Python 3.10+: `python -m venv .venv && .venv/bin/pip install -r requirements.txt` (PyTorch: the CPU build is
+  enough, `pip install torch --index-url https://download.pytorch.org/whl/cpu`)
 
 ## Run order (from repo root)
 
@@ -31,7 +33,13 @@ python scripts/01_gen_transistor_data.py   # Part A datasets -> data/*.csv (~5 m
 python scripts/02_data_check.py            # Kirchhoff check + dataset trend plots -> results/
 python scripts/02b_trend_sweeps.py         # report-quality trend plots (controlled SPICE sweeps, ~5 s)
 python scripts/03_gate_spice.py            # Part B corners + gate SPICE reference (18 cases x 200 corners, ~40 s)
+python scripts/04a_gen_rail_data.py        # Part A supplementary rail-focused samples -> data/*_rails.csv (~2.5 min)
+python scripts/04b_train_models.py         # Part A ML: 4 model types x 4 cases, final models -> models/ml/ (~25 min)
+python scripts/04c_check_models_in_gates.py # evaluation only: transistor models inside the Part B gates (~30 s)
 ```
+
+Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see the docstring in
+`src/leakml/predict.py`).
 
 ## Work split
 
@@ -50,7 +58,8 @@ python scripts/03_gate_spice.py            # Part B corners + gate SPICE referen
 | SPICE runner + verified NMOS ON sample | Prakhar | done (`src/leakml/`) |
 | Transistor datasets (4 × 10k CSVs) | Prakhar | done (`data/`) |
 | Data check (Kirchhoff + 3 trend plots) | Prakhar | done (`results/`) |
-| Model comparison table + final models | Aryan | todo |
+| Model comparison table + final models | Aryan | done (`results/tables/model_comparison*.csv`, `models/ml/`) |
+| Transistor prediction interface | Aryan | done (`src/leakml/predict.py`) |
 | Gate netlists + 200 corners | Kiruba | done (`src/leakml/gates.py`, `data/corners.csv`) |
 | Gate SPICE reference (18 × 200) | Kiruba | done (`data/gate_spice.csv`) |
 | Gate ML prediction + results table | Kiruba | todo |

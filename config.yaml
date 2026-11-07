@@ -21,12 +21,21 @@ seeds:
   transistor_data: 35     # Part A sampling (each case offsets this by its index)
   split: 35               # train/val/test split
   corners: 3535           # Part B/C 200 corners
+  rail_data: 3600         # Part A supplementary rail-focused samples (each case offsets this by its index)
 
 transistor_data:
   n_samples: 10000
   cases: [nmos_on, nmos_off, pmos_on, pmos_off]
 
 n_corners: 200
+
+# Part A supplementary training data (scripts/04a_gen_rail_data.py): same distribution as transistor_data except
+# Vd and Vs, each drawn 1/3 uniform in [0, VDD], 1/3 at 0 + d, 1/3 at VDD - d, d log-uniform in [d_min, d_max].
+# Static CMOS keeps transistor terminals at a rail or within millivolts of one; uniform Vd/Vs barely samples there.
+rail_data:
+  n_samples: 3000
+  d_min: 1.0e-7           # V
+  d_max: 0.09             # V (10% of nominal VDD)
 
 # Transistor sizing inside every logic gate and the CLA (Parts B and C), as multiples of lmin.
 # NMOS 2*Lmin = 32 nm, PMOS 4*Lmin = 64 nm (PMOS ~2x wider to roughly balance pull-up / pull-down strength).
