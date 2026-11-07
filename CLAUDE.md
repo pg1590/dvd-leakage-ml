@@ -71,6 +71,7 @@ scripts add `src` to `sys.path` themselves (see `scripts/01_gen_transistor_data.
 | `leakml.spice` | `build_netlist(title, body_lines, temp_c, [cards])` adds the required `.options` and `.temp`. `run_op(netlist, probes)` returns `{'i(vdd)': ..., 'v(x)': ...}`, and `run_many(netlists, probes)` runs them in parallel on all cores (about 20 ms per op point). `into_device(i)` flips the ngspice sign. |
 | `leakml.sampling` | `sample_corners(n, seed)` draws the Part B/C corners (vdd, temp, `n_*` and `p_*` process params). Use `config.yaml` → `seeds.corners` and `n_corners`. |
 | `leakml.fet_sim` | Part A single-transistor netlists and simulation |
+| `leakml.gates` | Parts B/C: `GATES` (each gate's transistors and the net on every terminal), `gate_netlist(gate, bits, corner)`, `simulate_gates(corners)`, `load_gate_spice()`. For the CLA use `fet_lines(gate, nets={'a': ..., 'b': ..., 'out': ...}, prefix='U1_')` to place gate instances in one netlist. |
 
 Why `rgatemod=0, rbodymod=0`: with these at 1, ngspice computes Ig and Ib from the voltage drop across a ~1 Ω
 gate/body resistor. At V ≈ VDD that drop is below double precision, so Ig comes out quantized in 1.1e-16 A steps
@@ -83,6 +84,10 @@ Scripts (run in order from the repo root):
 2. `python scripts/02_data_check.py` writes the Kirchhoff table and dataset trend plots to `results/`.
 3. `python scripts/02b_trend_sweeps.py` writes report-quality trend plots from controlled sweeps
    (`results/figures/report_trend_*`). Numbers and explanations for the report are in `docs/report_notes.md`.
+4. `python scripts/03_gate_spice.py` writes the 200 corners (`data/corners.csv`, shared by Parts B and C), the gate
+   SPICE reference (`data/gate_spice.csv`: node voltages, per-source currents, leakage for 18 cases × 200 corners),
+   example gate netlists (`netlists/gates/`) and `results/tables/gate_spice_summary.csv`. Read the CSV with
+   `leakml.gates.load_gate_spice()` so the `inputs` column stays a string ('01').
 
 ## Data facts (from the generated CSVs)
 
