@@ -30,6 +30,7 @@ carry-lookahead adder.
 python scripts/01_gen_transistor_data.py   # Part A datasets -> data/*.csv (~5 min on 16 cores)
 python scripts/02_data_check.py            # Kirchhoff check + dataset trend plots -> results/
 python scripts/02b_trend_sweeps.py         # report-quality trend plots (controlled SPICE sweeps, ~5 s)
+python scripts/03_gate_spice.py            # Part B corners + gate SPICE reference (18 cases x 200 corners, ~40 s)
 ```
 
 ## Work split
@@ -50,8 +51,8 @@ python scripts/02b_trend_sweeps.py         # report-quality trend plots (control
 | Transistor datasets (4 × 10k CSVs) | Prakhar | done (`data/`) |
 | Data check (Kirchhoff + 3 trend plots) | Prakhar | done (`results/`) |
 | Model comparison table + final models | Aryan | todo |
-| Gate netlists + 200 corners | Kiruba | todo |
-| Gate SPICE reference (18 × 200) | Kiruba | todo |
+| Gate netlists + 200 corners | Kiruba | done (`src/leakml/gates.py`, `data/corners.csv`) |
+| Gate SPICE reference (18 × 200) | Kiruba | done (`data/gate_spice.csv`) |
 | Gate ML prediction + results table | Kiruba | todo |
 | CLA design + netlist | Nilu | todo |
 | CLA SPICE reference (128 × 200) | Nilu | todo |
