@@ -132,8 +132,9 @@ def fet_lines(gate: Gate, nets: dict | None = None, prefix: str = "", cfg: dict 
       - `nets` must map every input and 'out' to circuit nets, e.g. {'a': 'A0', 'b': 'B0', 'out': 'G0'}.
         A missing entry raises: otherwise the instance would silently keep the bare name ('a', 'out') and be
         shorted to every other instance that did the same.
-      - `prefix` (e.g. 'U1_') is added to the transistor names and to internal nets (x, y, nand_out, nor_out)
-        that are not mapped, so instances never share internal nodes.
+      - `prefix` (e.g. 'MU1_') is added to the transistor names and to internal nets (x, y, nand_out, nor_out)
+        that are not mapped, so instances never share internal nodes. It must start with 'M': SPICE reads the
+        element type from the first letter, so 'U1_MPA' would be a URC line, not a transistor (found by Nilu).
       - Rails ('vdd', '0') stay as they are unless mapped. Internal nets may be mapped too.
     """
     nets = dict(nets or {})
@@ -144,8 +145,11 @@ def fet_lines(gate: Gate, nets: dict | None = None, prefix: str = "", cfg: dict 
         raise ValueError(f"{gate.name}: nets has unknown keys {unknown}; allowed: {sorted(allowed)}")
     if instance:
         if not prefix:
-            raise ValueError(f"{gate.name}: a gate instance needs a prefix (e.g. 'U1_') so its transistor names "
+            raise ValueError(f"{gate.name}: a gate instance needs a prefix (e.g. 'MU1_') so its transistor names "
                              f"and internal nets are unique")
+        if prefix[0] not in "Mm":
+            raise ValueError(f"{gate.name}: prefix {prefix!r} must start with 'M' (SPICE takes the element type from "
+                             f"the first letter of the transistor name)")
         missing = [n for n in (*gate.inputs, "out") if n not in nets]
         if missing:
             raise ValueError(f"{gate.name} instance '{prefix}': nets must map {missing} to circuit nets")

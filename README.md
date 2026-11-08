@@ -40,6 +40,7 @@ python scripts/03_gate_spice.py            # Part B corners + gate SPICE referen
 python scripts/04a_gen_rail_data.py        # Part A supplementary rail-focused samples -> data/*_rails.csv (~2.5 min)
 python scripts/04b_train_models.py         # Part A ML: 4 model types x 4 cases, final models -> models/ml/ (~25 min)
 python scripts/04c_check_models_in_gates.py # evaluation only: transistor models inside the Part B gates (~30 s)
+python scripts/04d_gate_ml.py               # Part B ML gate leakage, results table, parity plot (~2 min)
 ```
 
 Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see the docstring in
@@ -66,7 +67,7 @@ Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see t
 | Transistor prediction interface | Aryan | done (`src/leakml/predict.py`) |
 | Gate netlists + 200 corners | Kiruba | done (`src/leakml/gates.py`, `data/corners.csv`) |
 | Gate SPICE reference (18 × 200) | Kiruba | done (`data/gate_spice.csv`) |
-| Gate ML prediction + results table | Kiruba | todo |
+| Gate ML prediction + results table | Kiruba | done (`data/gate_ml.csv`, `results/tables/gate_results.csv`, `results/figures/gate_parity.png`) |
 | CLA design + netlist | Nilu | done (`src/leakml/cla.py`) |
 | CLA SPICE reference (128 × 200) | Nilu | done (`data/cla_spice.csv`, `netlists/cla/cla.cir`) |
 | CLA ML prediction + results | Nilu | todo |

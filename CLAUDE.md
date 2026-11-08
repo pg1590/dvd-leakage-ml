@@ -71,7 +71,8 @@ scripts add `src` to `sys.path` themselves (see `scripts/01_gen_transistor_data.
 | `leakml.spice` | `build_netlist(title, body_lines, temp_c, [cards])` adds the required `.options` and `.temp`. `run_op(netlist, probes)` returns `{'i(vdd)': ..., 'v(x)': ...}`, and `run_many(netlists, probes)` runs them in parallel on all cores (about 20 ms per op point). `into_device(i)` flips the ngspice sign. |
 | `leakml.sampling` | `sample_corners(n, seed)` draws the Part B/C corners (vdd, temp, `n_*` and `p_*` process params). Use `config.yaml` → `seeds.corners` and `n_corners`. |
 | `leakml.fet_sim` | Part A single-transistor netlists and simulation |
-| `leakml.gates` | Parts B/C: `GATES` (each gate's transistors and the net on every terminal), `gate_netlist(gate, bits, corner)`, `simulate_gates(corners)`, `load_gate_spice()`. For the CLA use `fet_lines(gate, nets={'a': ..., 'b': ..., 'out': ...}, prefix='U1_')` to place gate instances in one netlist. |
+| `leakml.gates` | Parts B/C: `GATES` (each gate's transistors and the net on every terminal), `gate_netlist(gate, bits, corner)`, `simulate_gates(corners)`, `load_gate_spice()`. For the CLA use `fet_lines(gate, nets={'a': ..., 'b': ..., 'out': ...}, prefix='MU1_')` to place gate instances in one netlist (every input and `out` must be mapped; the prefix must start with `M`). |
+| `leakml.gate_ml` | Part B ML gate leakage: `gate_ml(load_gate_spice(), load_corners())` predicts every transistor at the SPICE node voltages and sums the gate leakage (kcl rule by default, `naive` too). `spice_predictor` swaps in single-FET SPICE as a perfect model. Part C gate model: `gate_leakage(gate, bits, corners)` → one leakage per corner id (from `data/gate_ml.csv`); `gate_leakage_lookup()` gives the whole table indexed by (gate, inputs, corner). |
 | `leakml.predict` | Part A transistor models for Parts B/C. `predict_fet(dev, vd, vg, vs, vb, vdd, temp, w, vth0, toxe, ndep, u0, xj)` picks ON/OFF from vg and returns `{'id','ig','is','ib'}` (into the device, arrays OK). `predict_case(case, df)` if you know the case. Models live in `models/ml/<case>.joblib`. |
 | `leakml.transistor_ml` | Part A ML internals: `features`, `split_indices`, `metrics`, the four model types (`MODEL_TYPES`). |
 
@@ -96,6 +97,10 @@ Scripts (run in order from the repo root):
    models to `models/ml/`, the comparison/test tables to `results/tables/` and parity plots to `results/figures/`.
 7. `python scripts/04c_check_models_in_gates.py` (evaluation only) runs the transistor models inside the Part B gates
    and writes `results/tables/partA_models_in_gates.csv`.
+8. `python scripts/04d_gate_ml.py` (Part B steps 3–4) writes the ML gate leakage per run (`data/gate_ml.csv`), the gate
+   results table (`results/tables/gate_results.csv`, deliverable 6) and the parity plot
+   (`results/figures/gate_parity.png/.pdf`, deliverable 7). It also re-checks the composition with single-FET SPICE
+   (~2 min; `--no-oracle` skips it).
 
 ## Data facts (from the generated CSVs)
 
@@ -176,7 +181,9 @@ hardcode them. Use the same widths in the SPICE netlists and in the ML transisto
 
 ## Open decisions (resolve, then move into docs/decisions.md)
 
-- None right now. Add new ones here.
+- Spec Part B asks to record "the internal node voltages from both" (SPICE and ML). The ML side takes its node voltages
+  from SPICE (spec step 4), so `data/gate_ml.csv` records the SPICE values as the ML-side voltages. Confirm with the TA
+  (Kiruba).
 
 ## Timeline
 
