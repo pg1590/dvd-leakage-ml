@@ -124,13 +124,31 @@ def corner_cards(corner: dict) -> list[str]:
 
 
 def fet_lines(gate: Gate, nets: dict | None = None, prefix: str = "", cfg: dict | None = None) -> list[str]:
-    """Transistor lines of one gate instance.
+    """Transistor lines of one gate.
 
-    For Part C: `nets` maps the gate's own net names (inputs, 'out') to circuit nets, and `prefix` is added to
-    transistor names and to internal nets that are not mapped, so several instances can share one netlist.
-    Rails ('vdd', '0') stay as they are unless mapped.
+    Standalone gate (Part B, `gate_netlist`): call with no `nets` and no `prefix`; nets keep the gate's own names.
+
+    Gate instance inside a bigger circuit (Part C): give BOTH `nets` and `prefix`.
+      - `nets` must map every input and 'out' to circuit nets, e.g. {'a': 'A0', 'b': 'B0', 'out': 'G0'}.
+        A missing entry raises: otherwise the instance would silently keep the bare name ('a', 'out') and be
+        shorted to every other instance that did the same.
+      - `prefix` (e.g. 'U1_') is added to the transistor names and to internal nets (x, y, nand_out, nor_out)
+        that are not mapped, so instances never share internal nodes.
+      - Rails ('vdd', '0') stay as they are unless mapped. Internal nets may be mapped too.
     """
-    nets = nets or {}
+    nets = dict(nets or {})
+    instance = bool(nets) or bool(prefix)
+    allowed = set(gate.inputs) | {"out"} | set(gate.internal) | set(RAILS)
+    unknown = sorted(set(nets) - allowed)
+    if unknown:
+        raise ValueError(f"{gate.name}: nets has unknown keys {unknown}; allowed: {sorted(allowed)}")
+    if instance:
+        if not prefix:
+            raise ValueError(f"{gate.name}: a gate instance needs a prefix (e.g. 'U1_') so its transistor names "
+                             f"and internal nets are unique")
+        missing = [n for n in (*gate.inputs, "out") if n not in nets]
+        if missing:
+            raise ValueError(f"{gate.name} instance '{prefix}': nets must map {missing} to circuit nets")
     w = widths(cfg)
     lmin = (cfg or load_config())["lmin"]
 
