@@ -67,8 +67,8 @@ Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see t
 | Gate netlists + 200 corners | Kiruba | done (`src/leakml/gates.py`, `data/corners.csv`) |
 | Gate SPICE reference (18 × 200) | Kiruba | done (`data/gate_spice.csv`) |
 | Gate ML prediction + results table | Kiruba | todo |
-| CLA design + netlist | Nilu | todo |
-| CLA SPICE reference (128 × 200) | Nilu | todo |
+| CLA design + netlist | Nilu | done (`src/leakml/cla.py`) |
+| CLA SPICE reference (128 × 200) | Nilu | done (`data/cla_spice.csv`, `netlists/cla/cla.cir`) |
 | CLA ML prediction + results | Nilu | todo |
 | Report | All | todo |
 
