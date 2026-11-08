@@ -72,6 +72,8 @@ scripts add `src` to `sys.path` themselves (see `scripts/01_gen_transistor_data.
 | `leakml.sampling` | `sample_corners(n, seed)` draws the Part B/C corners (vdd, temp, `n_*` and `p_*` process params). Use `config.yaml` → `seeds.corners` and `n_corners`. |
 | `leakml.fet_sim` | Part A single-transistor netlists and simulation |
 | `leakml.gates` | Parts B/C: `GATES` (each gate's transistors and the net on every terminal), `gate_netlist(gate, bits, corner)`, `simulate_gates(corners)`, `load_gate_spice()`. For the CLA use `fet_lines(gate, nets={'a': ..., 'b': ..., 'out': ...}, prefix='U1_')` to place gate instances in one netlist. |
+| `leakml.predict` | Part A transistor models for Parts B/C. `predict_fet(dev, vd, vg, vs, vb, vdd, temp, w, vth0, toxe, ndep, u0, xj)` picks ON/OFF from vg and returns `{'id','ig','is','ib'}` (into the device, arrays OK). `predict_case(case, df)` if you know the case. Models live in `models/ml/<case>.joblib`. |
+| `leakml.transistor_ml` | Part A ML internals: `features`, `split_indices`, `metrics`, the four model types (`MODEL_TYPES`). |
 
 Why `rgatemod=0, rbodymod=0`: with these at 1, ngspice computes Ig and Ib from the voltage drop across a ~1 Ω
 gate/body resistor. At V ≈ VDD that drop is below double precision, so Ig comes out quantized in 1.1e-16 A steps
@@ -88,6 +90,12 @@ Scripts (run in order from the repo root):
    SPICE reference (`data/gate_spice.csv`: node voltages, per-source currents, leakage for 18 cases × 200 corners),
    example gate netlists (`netlists/gates/`) and `results/tables/gate_spice_summary.csv`. Read the CSV with
    `leakml.gates.load_gate_spice()` so the `inputs` column stays a string ('01').
+5. `python scripts/04a_gen_rail_data.py` writes `data/<case>_rails.csv`: 3,000 extra Part A samples per case with
+   Vd/Vs concentrated at or near the rails (where gates operate). The spec's four 10k CSVs are unchanged.
+6. `python scripts/04b_train_models.py` trains and compares the 4 model types per case (~25 min), saves the chosen
+   models to `models/ml/`, the comparison/test tables to `results/tables/` and parity plots to `results/figures/`.
+7. `python scripts/04c_check_models_in_gates.py` (evaluation only) runs the transistor models inside the Part B gates
+   and writes `results/tables/partA_models_in_gates.csv`.
 
 ## Data facts (from the generated CSVs)
 
@@ -98,6 +106,18 @@ Scripts (run in order from the repo root):
 - PMOS OFF has about 2e-12 A of gate-to-drain tunnelling (Vg = VDD, Vd = 0) that does not depend on temperature;
   NMOS OFF gate current is negligible. This matters for gate-level leakage.
 - `results/tables/current_ranges.csv` gives the min, median, max and negative fraction of every current per case.
+
+## Using the transistor models in gates / the CLA (Parts B and C)
+
+- Chosen model: physics-structured MLP for all four cases (test median error 0.07–0.53%; id+ig+is+ib = 0 exactly).
+  Details and numbers: `docs/report_notes.md` → "Part A ML".
+- Gate and body must be at the rail of the training case; pass the SPICE node voltages for Vd/Vs as they are
+  (`predict_fet` snaps rails and clips ~1e-5 V overshoots). Widths come from `config.yaml` → `gate_sizing`.
+- **Composition rule:** an ON transistor inside a gate sits at |Vds| ~ 1e-6..1e-4 V, where its predicted id/is are
+  ill-conditioned. For a transistor whose drain and source are both at VDD potential (on the rail, a high input, or a
+  node joined to them through |Vds| < 1 mV), count its drain + source current as −(ig + ib) (its own KCL), not the
+  predicted id + is. Naive terminal sum: 1.2% mean median gate error (p95 up to 12%); with this rule 0.43% (p95 ≤ 2.4%).
+  Reference implementation: `scripts/04c_check_models_in_gates.py`.
 
 ## Hard rules
 
