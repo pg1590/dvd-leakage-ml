@@ -27,7 +27,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from leakml import REPO_ROOT, load_config  # noqa: E402
-from leakml.gates import GATE_ORDER, GATES, cases, gate_netlist, gate_probes, simulate_gates  # noqa: E402
+from leakml.gates import GATE_ORDER, GATES, bits_str, cases, gate_netlist, gate_probes, simulate_gates  # noqa: E402
 from leakml.sampling import sample_corners  # noqa: E402
 
 # A gate output must sit at its logic level. Gate outputs here settle within ~1e-4 V of 0 or VDD; anything
@@ -52,28 +52,36 @@ def retry_failures(df: pd.DataFrame, corners: pd.DataFrame) -> pd.DataFrame:
 
 
 def check(df: pd.DataFrame, n_corners: int) -> None:
-    assert len(df) == len(cases()) * n_corners, "missing runs"
-    assert (df["leak_spice"] > 0).all(), "non-positive leakage"
+    """Sanity checks on the SPICE reference. Raises (not assert, so they also run under python -O)."""
+    expected = len(cases()) * n_corners
+    if len(df) != expected:
+        raise RuntimeError(f"expected {expected} gate runs, got {len(df)}")
+    bad = df[~(df["leak_spice"] > 0)]
+    if len(bad):
+        raise RuntimeError(f"non-positive or missing leakage in {len(bad)} runs:\n{bad[['gate', 'inputs', 'corner']]}")
     worst = df["v_out_err"].abs().max()
-    assert worst < V_OUT_TOL, f"an output is {worst:.3g} V away from its logic level"
+    if not worst < V_OUT_TOL:
+        raise RuntimeError(f"an output is {worst:.3g} V away from its logic level (limit {V_OUT_TOL} V)")
 
 
 def summary(df: pd.DataFrame) -> pd.DataFrame:
-    def per_case(g: pd.DataFrame) -> pd.Series:
-        internal = g["v_x"].where(g["v_x"].notna(), g["v_y"])  # stack node x (NAND) or y (NOR); none in INV
-        return pd.Series({
+    """One row per (gate, inputs), in the spec's case order. Plain loop: works on every pandas >= 2.0."""
+    rows = []
+    for gname, bits in cases():
+        g = df[(df["gate"] == gname) & (df["inputs"] == bits_str(bits))]
+        stack = g["v_x"].where(g["v_x"].notna(), g["v_y"])  # stack node x (NAND) or y (NOR); none in INV
+        rows.append({
+            "gate": gname,
+            "inputs": bits_str(bits),
             "n": len(g),
             "leak_median": g["leak_spice"].median(),
             "leak_min": g["leak_spice"].min(),
             "leak_max": g["leak_spice"].max(),
             "vdd_rail_share_median": (g["isrc_vdd"] / g["leak_spice"]).median(),
-            "v_stack_node_median": internal.median() if internal.notna().any() else float("nan"),
+            "v_stack_node_median": stack.median() if stack.notna().any() else float("nan"),
             "v_out_err_absmax": g["v_out_err"].abs().max(),
         })
-    order = {g: i for i, g in enumerate(GATE_ORDER)}
-    out = df.groupby(["gate", "inputs"], sort=False).apply(per_case, include_groups=False).reset_index()
-    return out.sort_values(["gate", "inputs"], key=lambda s: s.map(order) if s.name == "gate" else s,
-                           ignore_index=True)
+    return pd.DataFrame(rows)
 
 
 def write_example_netlists(corners: pd.DataFrame) -> None:
