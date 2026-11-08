@@ -1,0 +1,336 @@
+* Example: 3-bit CLA, vector 0 (all inputs 0), corner 0. Probes: i(vdd) i(va0) i(va1) i(va2) i(vb0) i(vb1) i(vb2) i(vcin) v(g0) v(g1) v(g2) v(xp0_n1) v(xp0_n2) v(xp0_n3) v(p0) v(xp1_n1) v(xp1_n2) v(xp1_n3) v(p1) v(xp2_n1) v(xp2_n2) v(xp2_n3) v(p2) v(p0c0) v(c1) v(p1g0) v(p1p0c0) v(c2_t) v(c2) v(p2g1) v(p2p1g0) v(p2p1p0c0) v(c3_t1) v(c3_t2) v(cout) v(xs0_n1) v(xs0_n2) v(xs0_n3) v(s0) v(xs1_n1) v(xs1_n2) v(xs1_n3) v(s1) v(xs2_n1) v(xs2_n2) v(xs2_n3) v(s2)
+* Leakage = -I(Vdd) - sum(I(Vin) for primary inputs at logic 1)
+* 3-bit CLA vector=0 (0000000) corner=0
+.options gmin=1e-18 abstol=1e-18 reltol=1e-6 vntol=1e-9
+.temp 48.37427642
+.model  nmos  nmos  level = 54
+
+
++version = 4.0             binunit = 1               paramchk= 1               mobmod  = 0             
++capmod  = 2               igcmod  = 1               igbmod  = 1               geomod  = 1             
++diomod  = 1               rdsmod  = 0               rbodymod= 0               rgatemod= 0             
++permod  = 1               acnqsmod= 0               trnqsmod= 0             
+
++tnom    = 27              toxe    = 1.144568186e-09        toxp    = 9e-010          toxm    = 1.2e-009      
++dtox    = 3e-010          epsrox  = 3.9             wint    = 5e-009          lint    = 0             
++ll      = 0               wl      = 0               lln     = 1               wln     = 1             
++lw      = 0               ww      = 0               lwn     = 1               wwn     = 1             
++lwl     = 0               wwl     = 0               xpart   = 0               toxref  = 1.2e-009      
+
++vth0    = 0.730178778         k1      = 0.4             k2      = 0               k3      = 0             
++k3b     = 0               w0      = 2.5e-006        dvt0    = 1               dvt1    = 2             
++dvt2    = 0               dvt0w   = 0               dvt1w   = 0               dvt2w   = 0             
++dsub    = 0.1             minv    = 0.05            voffl   = 0               dvtp0   = 1e-011        
++dvtp1   = 0.1             lpe0    = 0               lpeb    = 0               xj      = 4.945578333e-09        
++ngate   = 1e+023          ndep    = 7.029200778e+18          nsd     = 2e+020          phin    = 0             
++cdsc    = 0               cdscb   = 0               cdscd   = 0               cit     = 0             
++voff    = -0.1014         nfactor = 1.6             eta0    = 0.0095          etab    = 0             
++vfb     = -0.55           u0      = 0.02643139421           ua      = 6e-010          ub      = 1.2e-018      
++uc      = 0               vsat    = 200000          a0      = 1               ags     = 0             
++a1      = 0               a2      = 1               b0      = 0               b1      = 0             
++keta    = 0.04            dwg     = 0               dwb     = 0               pclm    = 0.02          
++pdiblc1 = 0.001           pdiblc2 = 0.001           pdiblcb = -0.005          drout   = 0.5           
++pvag    = 1e-020          delta   = 0.01            pscbe1  = 8.14e+008       pscbe2  = 1e-007        
++fprout  = 0.2             pdits   = 0.01            pditsd  = 0.23            pditsl  = 2300000       
++rsh     = 5               rdsw    = 170             rsw     = 75              rdw     = 75            
++rdswmin = 0               rdwmin  = 0               rswmin  = 0               prwg    = 0             
++prwb    = 0               wr      = 1               alpha0  = 0.074           alpha1  = 0.005         
++beta0   = 30              agidl   = 0.0002          bgidl   = 2.1e+009        cgidl   = 0.0002        
++egidl   = 0.8             aigbacc = 0.012           bigbacc = 0.0028          cigbacc = 0.002         
++nigbacc = 1               aigbinv = 0.014           bigbinv = 0.004           cigbinv = 0.004         
++eigbinv = 1.1             nigbinv = 3               aigc    = 0.015211        bigc    = 0.0027432     
++cigc    = 0.002           aigsd   = 0.015211        bigsd   = 0.0027432       cigsd   = 0.002         
++nigc    = 1               poxedge = 1               pigcd   = 1               ntox    = 1             
++xrcrg1  = 12              xrcrg2  = 5             
+
++cgso    = 5e-011          cgdo    = 5e-011          cgbo    = 2.56e-011       cgdl    = 2.653e-010    
++cgsl    = 2.653e-010      ckappas = 0.03            ckappad = 0.03            acde    = 1             
++moin    = 15              noff    = 0.9             voffcv  = 0.02          
+
++kt1     = -0.11           kt1l    = 0               kt2     = 0.022           ute     = -1.5          
++ua1     = 4.31e-009       ub1     = 7.61e-018       uc1     = -5.6e-011       prt     = 0             
++at      = 33000         
+
++fnoimod = 1               tnoimod = 0             
+
++jss     = 0.0001          jsws    = 1e-011          jswgs   = 1e-010          njs     = 1             
++ijthsfwd= 0.01            ijthsrev= 0.001           bvs     = 10              xjbvs   = 1             
++jsd     = 0.0001          jswd    = 1e-011          jswgd   = 1e-010          njd     = 1             
++ijthdfwd= 0.01            ijthdrev= 0.001           bvd     = 10              xjbvd   = 1             
++pbs     = 1               cjs     = 0.0005          mjs     = 0.5             pbsws   = 1             
++cjsws   = 5e-010          mjsws   = 0.33            pbswgs  = 1               cjswgs  = 3e-010        
++mjswgs  = 0.33            pbd     = 1               cjd     = 0.0005          mjd     = 0.5           
++pbswd   = 1               cjswd   = 5e-010          mjswd   = 0.33            pbswgd  = 1             
++cjswgd  = 5e-010          mjswgd  = 0.33            tpb     = 0.005           tcj     = 0.001         
++tpbsw   = 0.005           tcjsw   = 0.001           tpbswg  = 0.005           tcjswg  = 0.001         
++xtis    = 3               xtid    = 3             
+
++dmcg    = 0               dmci    = 0               dmdg    = 0               dmcgt   = 0             
++dwj     = 0               xgw     = 0               xgl     = 0             
+
++rshg    = 0.4             gbmin   = 1e-010          rbpb    = 5               rbpd    = 15            
++rbps    = 15              rbdb    = 15              rbsb    = 15              ngcon   = 1
+
+.model  pmos  pmos  level = 54
+
+
++version = 4.0             binunit = 1               paramchk= 1               mobmod  = 0             
++capmod  = 2               igcmod  = 1               igbmod  = 1               geomod  = 1             
++diomod  = 1               rdsmod  = 0               rbodymod= 0               rgatemod= 0             
++permod  = 1               acnqsmod= 0               trnqsmod= 0             
+
++tnom    = 27              toxe    = 1.259171267e-09       toxp    = 9e-010          toxm    = 1.22e-009     
++dtox    = 3.2e-010        epsrox  = 3.9             wint    = 5e-009          lint    = 8e-010        
++ll      = 0               wl      = 0               lln     = 1               wln     = 1             
++lw      = 0               ww      = 0               lwn     = 1               wwn     = 1             
++lwl     = 0               wwl     = 0               xpart   = 0               toxref  = 1.22e-009     
+
++vth0    = -0.6615245478         k1      = 0.4             k2      = -0.01           k3      = 0             
++k3b     = 0               w0      = 2.5e-006        dvt0    = 1               dvt1    = 2             
++dvt2    = -0.032          dvt0w   = 0               dvt1w   = 0               dvt2w   = 0             
++dsub    = 0.1             minv    = 0.05            voffl   = 0               dvtp0   = 1e-011        
++dvtp1   = 0.05            lpe0    = 0               lpeb    = 0               xj      = 7.479943835e-09      
++ngate   = 1e+023          ndep    = 4.607244077e+18        nsd     = 2e+020          phin    = 0             
++cdsc    = 0               cdscb   = 0               cdscd   = 0               cit     = 0             
++voff    = -0.08           nfactor = 1.8             eta0    = 0.0095          etab    = 0             
++vfb     = 0.55            u0      = 0.007417558615          ua      = 2e-009          ub      = 5e-019        
++uc      = 0               vsat    = 195000          a0      = 1               ags     = 1e-020        
++a1      = 0               a2      = 1               b0      = 0               b1      = 0             
++keta    = -0.047          dwg     = 0               dwb     = 0               pclm    = 0.12          
++pdiblc1 = 0.001           pdiblc2 = 0.001           pdiblcb = 3.4e-008        drout   = 0.56          
++pvag    = 1e-020          delta   = 0.01            pscbe1  = 8.14e+008       pscbe2  = 9.58e-007     
++fprout  = 0.2             pdits   = 0.08            pditsd  = 0.23            pditsl  = 2300000       
++rsh     = 5               rdsw    = 220             rsw     = 72.5            rdw     = 72.5          
++rdswmin = 0               rdwmin  = 0               rswmin  = 0               prwg    = 0             
++prwb    = 0               wr      = 1               alpha0  = 0.074           alpha1  = 0.005         
++beta0   = 30              agidl   = 0.0002          bgidl   = 2.1e+009        cgidl   = 0.0002        
++egidl   = 0.8             aigbacc = 0.012           bigbacc = 0.0028          cigbacc = 0.002         
++nigbacc = 1               aigbinv = 0.014           bigbinv = 0.004           cigbinv = 0.004         
++eigbinv = 1.1             nigbinv = 3               aigc    = 0.0097          bigc    = 0.00125       
++cigc    = 0.0008          aigsd   = 0.0115           bigsd   = 0.00125         cigsd   = 0.0008        
++nigc    = 1               poxedge = 1               pigcd   = 1               ntox    = 1             
++xrcrg1  = 12              xrcrg2  = 5             
+
++cgso    = 5e-011          cgdo    = 5e-011          cgbo    = 2.56e-011       cgdl    = 2.653e-010    
++cgsl    = 2.653e-010      ckappas = 0.03            ckappad = 0.03            acde    = 1             
++moin    = 15              noff    = 0.9             voffcv  = 0.02          
+
++kt1     = -0.11           kt1l    = 0               kt2     = 0.022           ute     = -1.5          
++ua1     = 4.31e-009       ub1     = 7.61e-018       uc1     = -5.6e-011       prt     = 0             
++at      = 33000         
+
++fnoimod = 1               tnoimod = 0             
+
++jss     = 0.0001          jsws    = 1e-011          jswgs   = 1e-010          njs     = 1             
++ijthsfwd= 0.01            ijthsrev= 0.001           bvs     = 10              xjbvs   = 1             
++jsd     = 0.0001          jswd    = 1e-011          jswgd   = 1e-010          njd     = 1             
++ijthdfwd= 0.01            ijthdrev= 0.001           bvd     = 10              xjbvd   = 1             
++pbs     = 1               cjs     = 0.0005          mjs     = 0.5             pbsws   = 1             
++cjsws   = 5e-010          mjsws   = 0.33            pbswgs  = 1               cjswgs  = 3e-010        
++mjswgs  = 0.33            pbd     = 1               cjd     = 0.0005          mjd     = 0.5           
++pbswd   = 1               cjswd   = 5e-010          mjswd   = 0.33            pbswgd  = 1             
++cjswgd  = 5e-010          mjswgd  = 0.33            tpb     = 0.005           tcj     = 0.001         
++tpbsw   = 0.005           tcjsw   = 0.001           tpbswg  = 0.005           tcjswg  = 0.001         
++xtis    = 3               xtid    = 3             
+
++dmcg    = 0               dmci    = 0               dmdg    = 0               dmcgt   = 0             
++dwj     = 0               xgw     = 0               xgl     = 0             
+
++rshg    = 0.4             gbmin   = 1e-010          rbpb    = 5               rbpd    = 15            
++rbps    = 15              rbdb    = 15              rbsb    = 15              ngcon   = 1
+
+Vdd vdd 0 0.9682631367
+Va0 a0 0 0
+Va1 a1 0 0
+Va2 a2 0 0
+Vb0 b0 0 0
+Vb1 b1 0 0
+Vb2 b2 0 0
+Vcin cin 0 0
+MG0_MPA MG0_nand_out a0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG0_MPB MG0_nand_out b0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG0_MNA MG0_nand_out a0 MG0_x 0 nmos W=3.2e-08 L=1.6e-08
+MG0_MNB MG0_x b0 0 0 nmos W=3.2e-08 L=1.6e-08
+MG0_MPI g0 MG0_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG0_MNI g0 MG0_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MG1_MPA MG1_nand_out a1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG1_MPB MG1_nand_out b1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG1_MNA MG1_nand_out a1 MG1_x 0 nmos W=3.2e-08 L=1.6e-08
+MG1_MNB MG1_x b1 0 0 nmos W=3.2e-08 L=1.6e-08
+MG1_MPI g1 MG1_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG1_MNI g1 MG1_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MG2_MPA MG2_nand_out a2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG2_MPB MG2_nand_out b2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG2_MNA MG2_nand_out a2 MG2_x 0 nmos W=3.2e-08 L=1.6e-08
+MG2_MNB MG2_x b2 0 0 nmos W=3.2e-08 L=1.6e-08
+MG2_MPI g2 MG2_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MG2_MNI g2 MG2_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_1_MPA xp0_n1 a0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_1_MPB xp0_n1 b0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_1_MNA xp0_n1 a0 MXP0_1_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_1_MNB MXP0_1_x b0 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_2_MPA xp0_n2 a0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_2_MPB xp0_n2 xp0_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_2_MNA xp0_n2 a0 MXP0_2_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_2_MNB MXP0_2_x xp0_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_3_MPA xp0_n3 b0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_3_MPB xp0_n3 xp0_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_3_MNA xp0_n3 b0 MXP0_3_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_3_MNB MXP0_3_x xp0_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_4_MPA p0 xp0_n2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_4_MPB p0 xp0_n3 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP0_4_MNA p0 xp0_n2 MXP0_4_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP0_4_MNB MXP0_4_x xp0_n3 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_1_MPA xp1_n1 a1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_1_MPB xp1_n1 b1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_1_MNA xp1_n1 a1 MXP1_1_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_1_MNB MXP1_1_x b1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_2_MPA xp1_n2 a1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_2_MPB xp1_n2 xp1_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_2_MNA xp1_n2 a1 MXP1_2_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_2_MNB MXP1_2_x xp1_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_3_MPA xp1_n3 b1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_3_MPB xp1_n3 xp1_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_3_MNA xp1_n3 b1 MXP1_3_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_3_MNB MXP1_3_x xp1_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_4_MPA p1 xp1_n2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_4_MPB p1 xp1_n3 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP1_4_MNA p1 xp1_n2 MXP1_4_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP1_4_MNB MXP1_4_x xp1_n3 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_1_MPA xp2_n1 a2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_1_MPB xp2_n1 b2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_1_MNA xp2_n1 a2 MXP2_1_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_1_MNB MXP2_1_x b2 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_2_MPA xp2_n2 a2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_2_MPB xp2_n2 xp2_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_2_MNA xp2_n2 a2 MXP2_2_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_2_MNB MXP2_2_x xp2_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_3_MPA xp2_n3 b2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_3_MPB xp2_n3 xp2_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_3_MNA xp2_n3 b2 MXP2_3_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_3_MNB MXP2_3_x xp2_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_4_MPA p2 xp2_n2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_4_MPB p2 xp2_n3 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXP2_4_MNA p2 xp2_n2 MXP2_4_x 0 nmos W=3.2e-08 L=1.6e-08
+MXP2_4_MNB MXP2_4_x xp2_n3 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p0c0_MPA MT_p0c0_nand_out p0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p0c0_MPB MT_p0c0_nand_out cin vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p0c0_MNA MT_p0c0_nand_out p0 MT_p0c0_x 0 nmos W=3.2e-08 L=1.6e-08
+MT_p0c0_MNB MT_p0c0_x cin 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p0c0_MPI p0c0 MT_p0c0_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p0c0_MNI p0c0 MT_p0c0_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MC1_MPA MC1_y g0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC1_MPB MC1_nor_out p0c0 MC1_y vdd pmos W=6.4e-08 L=1.6e-08
+MC1_MNA MC1_nor_out g0 0 0 nmos W=3.2e-08 L=1.6e-08
+MC1_MNB MC1_nor_out p0c0 0 0 nmos W=3.2e-08 L=1.6e-08
+MC1_MPI c1 MC1_nor_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC1_MNI c1 MC1_nor_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p1g0_MPA MT_p1g0_nand_out p1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p1g0_MPB MT_p1g0_nand_out g0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p1g0_MNA MT_p1g0_nand_out p1 MT_p1g0_x 0 nmos W=3.2e-08 L=1.6e-08
+MT_p1g0_MNB MT_p1g0_x g0 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p1g0_MPI p1g0 MT_p1g0_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p1g0_MNI p1g0 MT_p1g0_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p1p0c0_MPA MT_p1p0c0_nand_out p1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p1p0c0_MPB MT_p1p0c0_nand_out p0c0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p1p0c0_MNA MT_p1p0c0_nand_out p1 MT_p1p0c0_x 0 nmos W=3.2e-08 L=1.6e-08
+MT_p1p0c0_MNB MT_p1p0c0_x p0c0 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p1p0c0_MPI p1p0c0 MT_p1p0c0_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p1p0c0_MNI p1p0c0 MT_p1p0c0_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MC2_t_MPA MC2_t_y p1g0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC2_t_MPB MC2_t_nor_out p1p0c0 MC2_t_y vdd pmos W=6.4e-08 L=1.6e-08
+MC2_t_MNA MC2_t_nor_out p1g0 0 0 nmos W=3.2e-08 L=1.6e-08
+MC2_t_MNB MC2_t_nor_out p1p0c0 0 0 nmos W=3.2e-08 L=1.6e-08
+MC2_t_MPI c2_t MC2_t_nor_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC2_t_MNI c2_t MC2_t_nor_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MC2_MPA MC2_y g1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC2_MPB MC2_nor_out c2_t MC2_y vdd pmos W=6.4e-08 L=1.6e-08
+MC2_MNA MC2_nor_out g1 0 0 nmos W=3.2e-08 L=1.6e-08
+MC2_MNB MC2_nor_out c2_t 0 0 nmos W=3.2e-08 L=1.6e-08
+MC2_MPI c2 MC2_nor_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC2_MNI c2 MC2_nor_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2g1_MPA MT_p2g1_nand_out p2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2g1_MPB MT_p2g1_nand_out g1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2g1_MNA MT_p2g1_nand_out p2 MT_p2g1_x 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2g1_MNB MT_p2g1_x g1 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2g1_MPI p2g1 MT_p2g1_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2g1_MNI p2g1 MT_p2g1_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2p1g0_MPA MT_p2p1g0_nand_out p2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2p1g0_MPB MT_p2p1g0_nand_out p1g0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2p1g0_MNA MT_p2p1g0_nand_out p2 MT_p2p1g0_x 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2p1g0_MNB MT_p2p1g0_x p1g0 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2p1g0_MPI p2p1g0 MT_p2p1g0_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2p1g0_MNI p2p1g0 MT_p2p1g0_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2p1p0c0_MPA MT_p2p1p0c0_nand_out p2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2p1p0c0_MPB MT_p2p1p0c0_nand_out p1p0c0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2p1p0c0_MNA MT_p2p1p0c0_nand_out p2 MT_p2p1p0c0_x 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2p1p0c0_MNB MT_p2p1p0c0_x p1p0c0 0 0 nmos W=3.2e-08 L=1.6e-08
+MT_p2p1p0c0_MPI p2p1p0c0 MT_p2p1p0c0_nand_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MT_p2p1p0c0_MNI p2p1p0c0 MT_p2p1p0c0_nand_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_t1_MPA MC3_t1_y g2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC3_t1_MPB MC3_t1_nor_out p2g1 MC3_t1_y vdd pmos W=6.4e-08 L=1.6e-08
+MC3_t1_MNA MC3_t1_nor_out g2 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_t1_MNB MC3_t1_nor_out p2g1 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_t1_MPI c3_t1 MC3_t1_nor_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC3_t1_MNI c3_t1 MC3_t1_nor_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_t2_MPA MC3_t2_y p2p1g0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC3_t2_MPB MC3_t2_nor_out p2p1p0c0 MC3_t2_y vdd pmos W=6.4e-08 L=1.6e-08
+MC3_t2_MNA MC3_t2_nor_out p2p1g0 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_t2_MNB MC3_t2_nor_out p2p1p0c0 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_t2_MPI c3_t2 MC3_t2_nor_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC3_t2_MNI c3_t2 MC3_t2_nor_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_MPA MC3_y c3_t1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC3_MPB MC3_nor_out c3_t2 MC3_y vdd pmos W=6.4e-08 L=1.6e-08
+MC3_MNA MC3_nor_out c3_t1 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_MNB MC3_nor_out c3_t2 0 0 nmos W=3.2e-08 L=1.6e-08
+MC3_MPI cout MC3_nor_out vdd vdd pmos W=6.4e-08 L=1.6e-08
+MC3_MNI cout MC3_nor_out 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_1_MPA xs0_n1 p0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_1_MPB xs0_n1 cin vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_1_MNA xs0_n1 p0 MXS0_1_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_1_MNB MXS0_1_x cin 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_2_MPA xs0_n2 p0 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_2_MPB xs0_n2 xs0_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_2_MNA xs0_n2 p0 MXS0_2_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_2_MNB MXS0_2_x xs0_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_3_MPA xs0_n3 cin vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_3_MPB xs0_n3 xs0_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_3_MNA xs0_n3 cin MXS0_3_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_3_MNB MXS0_3_x xs0_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_4_MPA s0 xs0_n2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_4_MPB s0 xs0_n3 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS0_4_MNA s0 xs0_n2 MXS0_4_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS0_4_MNB MXS0_4_x xs0_n3 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_1_MPA xs1_n1 p1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_1_MPB xs1_n1 c1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_1_MNA xs1_n1 p1 MXS1_1_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_1_MNB MXS1_1_x c1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_2_MPA xs1_n2 p1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_2_MPB xs1_n2 xs1_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_2_MNA xs1_n2 p1 MXS1_2_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_2_MNB MXS1_2_x xs1_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_3_MPA xs1_n3 c1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_3_MPB xs1_n3 xs1_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_3_MNA xs1_n3 c1 MXS1_3_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_3_MNB MXS1_3_x xs1_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_4_MPA s1 xs1_n2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_4_MPB s1 xs1_n3 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS1_4_MNA s1 xs1_n2 MXS1_4_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS1_4_MNB MXS1_4_x xs1_n3 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_1_MPA xs2_n1 p2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_1_MPB xs2_n1 c2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_1_MNA xs2_n1 p2 MXS2_1_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_1_MNB MXS2_1_x c2 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_2_MPA xs2_n2 p2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_2_MPB xs2_n2 xs2_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_2_MNA xs2_n2 p2 MXS2_2_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_2_MNB MXS2_2_x xs2_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_3_MPA xs2_n3 c2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_3_MPB xs2_n3 xs2_n1 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_3_MNA xs2_n3 c2 MXS2_3_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_3_MNB MXS2_3_x xs2_n1 0 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_4_MPA s2 xs2_n2 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_4_MPB s2 xs2_n3 vdd vdd pmos W=6.4e-08 L=1.6e-08
+MXS2_4_MNA s2 xs2_n2 MXS2_4_x 0 nmos W=3.2e-08 L=1.6e-08
+MXS2_4_MNB MXS2_4_x xs2_n3 0 0 nmos W=3.2e-08 L=1.6e-08
+.end
