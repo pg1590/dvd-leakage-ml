@@ -41,6 +41,8 @@ python scripts/04a_gen_rail_data.py        # Part A supplementary rail-focused s
 python scripts/04b_train_models.py         # Part A ML: 4 model types x 4 cases, final models -> models/ml/ (~25 min)
 python scripts/04c_check_models_in_gates.py # evaluation only: transistor models inside the Part B gates (~30 s)
 python scripts/04d_gate_ml.py               # Part B ML node voltages + gate leakage, results table, parity plot (~5 min)
+python scripts/05a_cla_spice.py             # Part C CLA SPICE reference (128 vectors x 200 corners, ~2 h on 16 cores; resumable)
+python scripts/05b_cla_ml.py                # Part C hierarchical ML vs SPICE, results table, parity plot (~10 s)
 ```
 
 Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see the docstring in
