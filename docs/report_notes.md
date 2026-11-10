@@ -213,3 +213,39 @@ loading/non-ideal-input effects the spec mentions.
 - The inner inverter of AND2/OR2 is evaluated with its gate exactly at the rail (models exist only there).
 - The report must say that, per the TA, node voltages are solved separately for ML and SPICE, which differs from the
   spec's step 4 wording.
+
+## Part C: 3-bit CLA (Nilu)
+
+Code: `src/leakml/cla.py` (gate list, logic simulator, netlist), `scripts/05a_cla_spice.py` (SPICE reference),
+`scripts/05b_cla_ml.py` (hierarchical ML). Data: `data/cla_spice.csv`, `data/cla_ml.csv`. Table:
+`results/tables/cla_results.csv` (deliverable 8, one row per vector plus "all"). Figure: `results/figures/cla_parity.png`.
+Example netlist: `netlists/cla/cla.cir`.
+
+### Circuit
+- 39 gates (9 AND2, 6 OR2, 24 NAND2), 186 transistors. g = AND2, p = XOR (4 NAND2), every carry two-level from g, p,
+  cin (shared terms p0·c0, p1·g0, p1·p0·c0), s = p XOR c. Adder checked for all 128 vectors in logic and in SPICE.
+- SPICE: 128 vectors × the same 200 corners = 25,600 runs, ngspice-36 (Windows build; reproduces the team's gate SPICE
+  to 4e-11 relative). All 39 gate outputs within 4.5e-4 V of their logic level (worst: corner 56, 112 °C).
+- CLA leakage spans 1.3e-9 to 6.9e-8 A (median 1.2e-8 A); the VDD rail supplies ~92% (median), the primary inputs the rest.
+
+### ML composition
+Logic-simulate each vector → each gate's (gate, inputs) case → Part B gate model at the same corner (transistor models
+at ML-solved node voltages, ideal 0/VDD inputs) → sum the 39 gates. Nothing from the CLA SPICE run is used.
+
+### Results (25,600 runs)
+| | median \|err\| | p95 | max | bias | mean accuracy |
+|---|---|---|---|---|---|
+| **ML vs CLA SPICE** | **0.396%** | **1.66%** | **2.60%** | −0.141% | **99.48%** |
+| Sum of gate SPICE vs CLA SPICE (composition/loading only) | 0.0063% | | 0.099% | | |
+| ML at SPICE gate node voltages | 0.395% | | | | |
+
+- Per-vector median error 0.38–0.41%: every input vector is equally well predicted.
+- Same accuracy as the gate level (Part B 0.43% mean per-case median), not lower as the spec expected: the hierarchical
+  composition is almost exact (0.006%), so loading between gates is negligible and the error is the transistor models'.
+
+### Error analysis
+- The error depends on the PVT corner, not the vector: across the 128 vectors of one corner the error varies by
+  0.08% (median), up to 0.72%. The vertical stripes in the right panel of the parity figure are single corners.
+- Temperature trend of the bias: −0.52% below 20 °C, −0.17% at 20–80 °C, +0.26% above 80 °C. Worst corner: 19
+  (−26.7 °C, VDD 0.85 V), −2.56% for all vectors. Gate errors at one corner are correlated (same transistor-model
+  error in every gate), so summing 39 gates does not average them out.

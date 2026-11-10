@@ -42,6 +42,8 @@ python scripts/04b_train_models.py         # Part A ML: 4 model types x 4 cases,
 python scripts/04c_check_models_in_gates.py # evaluation only: transistor models inside the Part B gates (~30 s)
 python scripts/04d_gate_ml.py               # Part B ML node voltages + gate leakage, results table, parity plot (~5 min)
 python scripts/04e_gate_error_analysis.py   # Part B error analysis: error vs corner, error sources, worst runs (~2.5 min)
+python scripts/05a_cla_spice.py             # Part C CLA SPICE reference (128 vectors x 200 corners, ~2 h on 16 cores; resumable)
+python scripts/05b_cla_ml.py                # Part C hierarchical ML vs SPICE, results table, parity plot (~10 s)
 ```
 
 Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see the docstring in
@@ -71,7 +73,7 @@ Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see t
 | Gate ML prediction + results table | Kiruba | done (`data/gate_ml.csv`, `results/tables/gate_results.csv`, `results/figures/gate_parity.png`) |
 | CLA design + netlist | Nilu | done (`src/leakml/cla.py`) |
 | CLA SPICE reference (128 × 200) | Nilu | done (`data/cla_spice.csv`, `netlists/cla/cla.cir`) |
-| CLA ML prediction + results | Nilu | todo |
+| CLA ML prediction + results | Nilu | done (`data/cla_ml.csv`, `results/tables/cla_results.csv`, `results/figures/cla_parity.png`) |
 | Report | All | todo |
 
 ## Workflow
