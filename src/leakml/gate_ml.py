@@ -1,8 +1,18 @@
 """Part B step 3: gate leakage from the Part A transistor models (the "gate model" Part C sums).
 
-Spec Part B step 4: for each gate / input combination / corner, take the SPICE node voltages (output and internal
-nodes), give every transistor its terminal voltages, predict its terminal currents with the transistor models, and
-sum them into the gate leakage. Gate SPICE *currents* are never used, only the node voltages.
+For each gate / input combination / corner the ML side works out its OWN node voltages (TA ruling 2026-11-10,
+docs/decisions.md): the output and internal nodes (x, y, nand_out, nor_out) are solved so that the currents the
+transistor models predict into every terminal on each node sum to zero (Kirchhoff's current law). Inputs sit at exactly
+0 or VDD. Then every transistor gets its terminal voltages, the models predict its currents, and they are summed into
+the gate leakage. Nothing from the gate SPICE run is used by the ML side; SPICE node voltages are only compared
+against (`nodes="spice"` reproduces the earlier method that took them from SPICE, kept for the comparison).
+
+Node solve (`solve_node_voltages`): Gauss-Seidel over the gate's nodes; each node is a vectorised bisection on [0, VDD]
+over all corners (the current flowing from a node into its devices rises monotonically with the node voltage).
+Starting guess: outputs at their logic level, stack nodes at the rail they are joined to by an ON transistor.
+The inverter inside AND2/OR2 has its gate on a solved node; the models exist only for a gate at exactly 0 or VDD, so
+`ml_predictor` evaluates those two transistors with the gate at its logic level (at the solution that node is within
+~1e-5 V of the rail). This is a limit of the transistor models, not of the solve.
 
 Leakage definition (TA, docs/decisions.md): total current flowing into the circuit from every node held at VDD, i.e.
 the VDD rail plus every input at logic 1. Two ways to sum it, identical in exact arithmetic:
@@ -13,15 +23,16 @@ the VDD rail plus every input at logic 1. Two ways to sum it, identical in exact
            source are both at VDD count its drain + source current as -(ig + ib) (its own Kirchhoff law) instead of the
            predicted id + is.
 
-Why kcl: an ON transistor inside a gate sits at |Vds| ~ 1e-6..1e-4 V. Its id/is there are the tiny channel current
+Why kcl: an ON transistor inside a gate sits at |Vds| ~ 1e-7..1e-4 V. Its id/is there are the tiny channel current
 carrying the OFF side's leakage, so a small relative model error becomes a large error in the gate sum. Adding a node
 that is not a source changes nothing exactly (the currents into an internal node sum to zero), but it lets the sum
-use the well-conditioned currents (the OFF device's channel current, ig, ib) instead.
+use the well-conditioned currents (the OFF device's channel current, ig, ib) instead. With ML-solved node voltages
+the models satisfy KCL at every node by construction, so the two sums agree; with SPICE node voltages they do not.
 
 Usage:
     from leakml.gate_ml import gate_ml, load_corners
     from leakml.gates import load_gate_spice
-    df = gate_ml(load_gate_spice(), load_corners())       # adds leak_ml (kcl) and leak_ml_naive per run
+    df = gate_ml(load_gate_spice(), load_corners())       # ML-solved nodes: v_<net>_ml, leak_ml, leak_ml_naive
 
 For Part C: every gate instance in the CLA is one of the 18 (gate, inputs) cases at one of the 200 corners, with
 ideal 0/VDD inputs (the spec's assumption), so its gate leakage is the leak_ml of that row of data/gate_ml.csv:
@@ -40,6 +51,10 @@ from . import REPO_ROOT
 from .gates import GATES, PROCESS_PARAMS, Gate, widths
 
 SMALL_VDS = 1e-3  # V: below this an ON transistor is treated as joining its drain and source nodes
+ALL_NETS = ("out", "x", "y", "nand_out", "nor_out")  # every solved net any gate has (gate_spice.csv: v_<net>)
+SOLVE_TOL = 1e-10      # V: node solve stops when no node moves more than this in a sweep
+SOLVE_MAX_SWEEPS = 200
+SOLVE_ITERS = 60       # bisection steps per node per sweep (VDD / 2^60 is below float64 resolution)
 METHODS = ("kcl", "naive")
 CURRENTS = ("id", "ig", "is", "ib")
 
@@ -54,8 +69,16 @@ def load_corners(path=None) -> pd.DataFrame:
 
 
 def ml_predictor(dev: str, **kw) -> dict:
-    """The Part A transistor models (leakml.predict.predict_fet). Imported lazily: it needs torch."""
+    """The Part A transistor models (leakml.predict.predict_fet). Imported lazily: it needs torch.
+
+    The models exist only for a gate at exactly 0 or VDD, so the gate is taken at its logic level. This matters only
+    for the inverter inside AND2/OR2, whose gate is a solved node (within ~1e-5 V of the rail at the solution; during
+    the node solve it is probed anywhere in [0, VDD]).
+    """
     from .predict import predict_fet
+    kw = dict(kw)
+    vdd = np.asarray(kw["vdd"], float)
+    kw["vg"] = np.where(np.asarray(kw["vg"], float) > 0.5 * vdd, vdd, 0.0)
     return predict_fet(dev, **kw)
 
 
@@ -81,29 +104,126 @@ def spice_predictor(dev: str, **kw) -> dict:
     return {c: np.array([into_device(r[f"i(v{c[1]})"]) for r in res]) for c in CURRENTS}
 
 
-def net_voltages(gate: Gate, bits: tuple, runs: pd.DataFrame) -> dict:
-    """Voltage of every net of the gate, per run: rails, inputs at exactly 0/VDD, SPICE output and internal nodes."""
+def fixed_voltages(gate: Gate, bits: tuple, runs: pd.DataFrame) -> dict:
+    """Rails and inputs (exactly 0 or VDD), per run."""
     vdd = runs["vdd"].to_numpy(float)
     V = {"vdd": vdd, "0": np.zeros(len(runs))}
     for inp, v in zip(gate.inputs, bits):
         V[inp] = vdd * v
+    return V
+
+
+def spice_voltages(gate: Gate, bits: tuple, runs: pd.DataFrame) -> dict:
+    """Rails, inputs, and the gate SPICE output/internal node voltages (for the comparison only)."""
+    V = fixed_voltages(gate, bits, runs)
     for net in gate.nets:
         V[net] = runs[f"v_{net}"].to_numpy(float)
     return V
 
 
+def _logic_values(gate: Gate, bits: tuple) -> dict:
+    """Logic value of every net that has one (inputs, out, nand_out, nor_out)."""
+    val = dict(zip(gate.inputs, bits))
+    val["out"] = gate.logic(*bits)
+    a, b = (bits + (0,))[:2]
+    if "nand_out" in gate.nets:
+        val["nand_out"] = 1 - (a & b)
+    if "nor_out" in gate.nets:
+        val["nor_out"] = 1 - (a | b)
+    return val
+
+
+def _is_on(f, val: dict) -> bool:
+    """ON/OFF from the logic value of the transistor's gate net (always an input or a first-stage output)."""
+    g = val[f.g]
+    return bool(g) if f.dev == "nmos" else not g
+
+
+def initial_guess(gate: Gate, bits: tuple, V: dict) -> dict:
+    """Starting node voltages: logic levels for outputs; a stack node takes the voltage of the node an ON transistor
+    joins it to; anything else starts at VDD/2."""
+    vdd = V["vdd"]
+    val = _logic_values(gate, bits)
+    V = dict(V)
+    for net in gate.nets:
+        if net in val:
+            V[net] = vdd * val[net]
+    unknown = [n for n in gate.nets if n not in V]
+    for _ in range(len(gate.fets)):
+        for f in gate.fets:
+            if _is_on(f, val):
+                if f.s in unknown and f.d in V:
+                    V[f.s] = V[f.d]
+                    unknown.remove(f.s)
+                elif f.d in unknown and f.s in V:
+                    V[f.d] = V[f.s]
+                    unknown.remove(f.d)
+    for net in unknown:
+        V[net] = 0.5 * vdd
+    return V
+
+
+def _context(runs: pd.DataFrame, corners: pd.DataFrame) -> dict:
+    c = corners.loc[runs["corner"].to_numpy()]
+    ctx = {"vdd": runs["vdd"].to_numpy(float), "temp": runs["temp"].to_numpy(float), "w": widths()}
+    for dev, p in (("nmos", "n_"), ("pmos", "p_")):
+        ctx[dev] = {k: c[p + k].to_numpy(float) for k in PROCESS_PARAMS}
+    return ctx
+
+
+def _fet(f, V: dict, ctx: dict, predictor: Predictor) -> dict:
+    return predictor(f.dev, vd=V[f.d], vg=V[f.g], vs=V[f.s], vb=V[f.b], vdd=ctx["vdd"], temp=ctx["temp"],
+                     w=ctx["w"][f.dev], **ctx[f.dev])
+
+
 def fet_currents(gate: Gate, V: dict, runs: pd.DataFrame, corners: pd.DataFrame,
                  predictor: Predictor = ml_predictor) -> dict:
     """{transistor name: {'id','ig','is','ib'}} for every transistor of the gate, per run."""
-    c = corners.loc[runs["corner"].to_numpy()]
-    w = widths()
-    out = {}
+    ctx = _context(runs, corners)
+    return {f.name: _fet(f, V, ctx, predictor) for f in gate.fets}
+
+
+def node_residual(gate: Gate, node: str, V: dict, ctx: dict, predictor: Predictor = ml_predictor) -> np.ndarray:
+    """Current flowing from `node` into all device terminals on it. KCL: zero at the solution; rises with V[node]."""
+    r = np.zeros(len(ctx["vdd"]))
     for f in gate.fets:
-        p = "n_" if f.dev == "nmos" else "p_"
-        out[f.name] = predictor(f.dev, vd=V[f.d], vg=V[f.g], vs=V[f.s], vb=V[f.b],
-                                vdd=runs["vdd"].to_numpy(float), temp=runs["temp"].to_numpy(float), w=w[f.dev],
-                                **{k: c[p + k].to_numpy(float) for k in PROCESS_PARAMS})
-    return out
+        terms = [t for t, n in f.terminals.items() if n == node]
+        if terms:
+            I = _fet(f, V, ctx, predictor)
+            r = r + sum(I["i" + t] for t in terms)
+    return r
+
+
+def solve_node_voltages(gate: Gate, bits: tuple, runs: pd.DataFrame, corners: pd.DataFrame,
+                        predictor: Predictor = ml_predictor, tol: float = SOLVE_TOL,
+                        max_sweeps: int = SOLVE_MAX_SWEEPS, iters: int = SOLVE_ITERS) -> tuple[dict, dict]:
+    """ML-side node voltages: every output/internal node solved so the predicted currents satisfy KCL.
+
+    Returns (V, info). V has the rails, inputs and solved nets; info has 'sweeps', 'converged' (bool) and
+    'residual' (per run, the largest |KCL residual| over the solved nodes, in A).
+    """
+    ctx = _context(runs, corners)
+    vdd = ctx["vdd"]
+    V = initial_guess(gate, bits, fixed_voltages(gate, bits, runs))
+    order = list(gate.internal) + ["out"]  # follow the signal: stack/first-stage nodes, then the output
+    converged = False
+    for sweep in range(1, max_sweeps + 1):
+        change = 0.0
+        for node in order:
+            lo, hi = np.zeros_like(vdd), vdd.copy()
+            for _ in range(iters):
+                mid = 0.5 * (lo + hi)
+                up = node_residual(gate, node, {**V, node: mid}, ctx, predictor) > 0
+                hi = np.where(up, mid, hi)
+                lo = np.where(up, lo, mid)
+            new = 0.5 * (lo + hi)
+            change = max(change, float(np.abs(new - V[node]).max()))
+            V[node] = new
+        if change < tol:
+            converged = True
+            break
+    residual = np.max([np.abs(node_residual(gate, n, V, ctx, predictor)) for n in order], axis=0)
+    return V, {"sweeps": sweep, "converged": converged, "residual": residual}
 
 
 def source_nets(gate: Gate, bits: tuple) -> set:
@@ -148,23 +268,40 @@ def compose(gate: Gate, bits: tuple, V: dict, I: dict, method: str = "kcl") -> n
 
 
 def gate_ml(spice: pd.DataFrame, corners: pd.DataFrame, methods=METHODS,
-            predictor: Predictor = ml_predictor) -> pd.DataFrame:
-    """ML gate leakage for every row of the gate SPICE table (only its node voltages are used).
+            predictor: Predictor = ml_predictor, nodes: str = "ml") -> pd.DataFrame:
+    """ML gate leakage for every (gate, inputs, corner) row of the gate SPICE table.
 
-    Returns one row per input row with the run keys, vdd, temp, the node voltages the ML used, leak_spice, and
-    leak_ml (kcl) / leak_ml_naive for the requested methods.
+    nodes="ml" (default, TA ruling): node voltages solved with `predictor` (KCL). nodes="spice": node voltages taken
+    from the SPICE table (the earlier method; for comparisons). Either way the gate SPICE currents are never used.
+
+    Returns one row per input row: run keys, vdd, temp, out_logic, leak_spice, v_<net>_spice for every net,
+    v_<net>_ml (nodes="ml"; NaN where the gate has no such net), leak_ml (kcl) / leak_ml_naive for the requested
+    methods, and for nodes="ml" solve_sweeps and kcl_residual_rel (largest |KCL residual| / leak_ml).
     """
-    keep = ["gate", "inputs", "corner", "vdd", "temp", "out_logic",
-            "v_out", "v_x", "v_y", "v_nand_out", "v_nor_out", "leak_spice"]
+    if nodes not in ("ml", "spice"):
+        raise ValueError(f"nodes must be 'ml' or 'spice', got {nodes!r}")
     parts = []
     for (gname, inputs), runs in spice.groupby(["gate", "inputs"], sort=False):
         gate = GATES[gname]
         bits = tuple(int(ch) for ch in inputs)
-        V = net_voltages(gate, bits, runs)
+        part = runs[["gate", "inputs", "corner", "vdd", "temp", "out_logic", "leak_spice"]].copy()
+        for net in ALL_NETS:
+            part[f"v_{net}_spice"] = runs[f"v_{net}"]
+        if nodes == "ml":
+            V, info = solve_node_voltages(gate, bits, runs, corners, predictor)
+            if not info["converged"]:
+                raise RuntimeError(f"{gname} {inputs}: node solve did not converge in {info['sweeps']} sweeps")
+            for net in ALL_NETS:
+                part[f"v_{net}_ml"] = V[net] if net in gate.nets else np.nan
+        else:
+            V = spice_voltages(gate, bits, runs)
         I = fet_currents(gate, V, runs, corners, predictor)
-        part = runs[keep].copy()
         for m in methods:
             part["leak_ml" if m == "kcl" else f"leak_ml_{m}"] = compose(gate, bits, V, I, m)
+        if nodes == "ml":
+            part["solve_sweeps"] = info["sweeps"]
+            ref = part["leak_ml"] if "leak_ml" in part else part[f"leak_ml_{methods[0]}"]
+            part["kcl_residual_rel"] = info["residual"] / np.abs(ref.to_numpy())
         parts.append(part)
     return pd.concat(parts).loc[spice.index]
 
@@ -191,11 +328,13 @@ def gate_leakage(gate: str, bits, corners, column: str = "leak_ml") -> np.ndarra
         gate     'inv', 'nand2', 'nor2', 'and2' or 'or2'
         bits     input values in (a, b) order: a tuple/list like (0, 1) or a string like '01'
         corners  corner ids: an int, a sequence of ints, or a DataFrame/Series with a 'corner' column/values
-        column   'leak_ml' (default, kcl sum), 'leak_ml_naive', 'leak_oracle' or 'leak_spice' (for comparisons)
+        column   'leak_ml' (default) or a comparison column, see below
 
     Returns a float array with one leakage (A) per requested corner, in the order given. The values come from
-    data/gate_ml.csv (scripts/04d_gate_ml.py): the transistor models evaluated at that gate's SPICE node voltages at
-    the same corner, i.e. exactly the Part B prediction. Reads the CSV once per column and caches it.
+    data/gate_ml.csv (scripts/04d_gate_ml.py): the transistor models at node voltages the ML side solved itself
+    (KCL), at the same corner, i.e. exactly the Part B prediction. No SPICE result goes into 'leak_ml'.
+    Other columns: 'leak_ml_spicev' (models at the SPICE node voltages), 'leak_oracle' (single-FET SPICE at the
+    SPICE node voltages), 'leak_spice'. Reads the CSV once per column and caches it.
     """
     if gate not in GATES:
         raise KeyError(f"unknown gate {gate!r}; one of {sorted(GATES)}")
