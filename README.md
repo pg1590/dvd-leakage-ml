@@ -70,7 +70,7 @@ Transistor models for Parts B/C: `from leakml.predict import predict_fet` (see t
 | Gate ML prediction + results table | Kiruba | done (`data/gate_ml.csv`, `results/tables/gate_results.csv`, `results/figures/gate_parity.png`) |
 | CLA design + netlist | Nilu | done (`src/leakml/cla.py`) |
 | CLA SPICE reference (128 × 200) | Nilu | done (`data/cla_spice.csv`, `netlists/cla/cla.cir`) |
-| CLA ML prediction + results | Nilu | todo |
+| CLA ML prediction + results | Nilu | done (`data/cla_ml.csv`, `results/tables/cla_results.csv`, `results/figures/cla_parity.png`) |
 | Report | All | todo |
 
 ## Workflow
