@@ -116,23 +116,40 @@ Code: `src/leakml/gates.py` (gate definitions, netlists, SPICE), `src/leakml/gat
   outputs sit within 1e-4 V of their logic level.
 - Simulator: the gate reference was run with ngspice-42, which reproduces the ngspice-36 Part A dataset rows to 5e-10
   relative (200 rows per case re-simulated). Say so in the report's Setup section.
-- ML: each transistor gets its terminal voltages from the SPICE node voltages (spec step 4), the Part A model of its
-  case predicts id/ig/is/ib, and the currents are summed with the kcl rule (`docs/decisions.md`, 2026-11-08).
+- ML (TA ruling 2026-11-10: node voltages worked out separately for ML and SPICE): the ML side solves the output and
+  internal node voltages itself, so that the currents the transistor models predict into every terminal on a node sum
+  to zero (KCL; bisection per node over [0, VDD], Gauss-Seidel over the nodes, 2–21 sweeps, final KCL residual ≤ 2e-6
+  of the gate leakage). Each transistor then gets its terminal voltages from those nodes, the Part A model of its case
+  predicts id/ig/is/ib, and the currents are summed with the kcl rule (`docs/decisions.md`, 2026-11-08). Inputs are at
+  exactly 0/VDD. Nothing from the gate SPICE run enters the ML prediction.
+- Limitation: the inverter inside AND2/OR2 has its gate on a solved node, but the transistor models exist only for a
+  gate at exactly 0 or VDD, so it is evaluated with the gate at its logic level (the node is within ~1e-5 V of the rail;
+  in single-FET SPICE that offset moves the gate leakage by up to ~0.03%).
 
-### Results (all 3,600 runs)
-- **Mean |error| 0.593% → mean accuracy 99.41%.** Median 0.42%, p95 1.88%, max 3.73%.
-- Per case: median error 0.33–0.53%, p95 1.23–2.42%, bias −0.33% to −0.06% (every case slightly low).
-- Most accurate: AND2 11 (median 0.33%, p95 1.23%), NAND2 11 (0.39%, 1.30%). Least accurate: NOR2 10 (0.53%,
-  2.42%), NOR2 11 (0.53%, 2.08%), INV 0 (p95 2.14%).
-- Naive terminal sum for comparison: 1.03% median overall, worst per-case p95 11.8% (INV 0, NAND2 00, NAND2 10: the
-  cases where an ON PMOS at |Vds| ~ 1e-7 V carries the counted current).
+### Results (all 3,600 runs, ML-solved node voltages)
+- **Mean |error| 0.592% → mean accuracy 99.41%.** Median 0.42%, p95 1.89%, max 3.73%.
+- Per case: median error 0.33–0.53%, p95 1.27–2.42%, bias −0.33% to −0.05% (every case slightly low).
+- Most accurate: AND2 11 (median 0.33%, p95 1.27%), NAND2 11 (0.39%, 1.38%). Least accurate: NOR2 10 (0.53%,
+  2.42%), NOR2 11 (0.53%, 2.11%), INV 0 (p95 2.13%).
+- Same models at the SPICE node voltages (the method before the TA ruling, column `leak_ml_spicev`): mean of the
+  per-case median errors 0.429% vs 0.430%, worst p95 2.42% in both. Solving the node voltages costs no accuracy.
+- Naive terminal sum at the SPICE node voltages, for comparison: 1.03% median overall, worst per-case p95 11.8%
+  (INV 0, NAND2 00, NAND2 10: an ON PMOS at |Vds| ~ 1e-7 V carries the counted current). With ML-solved node voltages
+  the naive and kcl sums agree (to ~1e-6), because the models satisfy KCL at those nodes by construction.
+
+### Node voltages, ML vs SPICE (`results/tables/gate_node_voltages.csv`)
+- Outputs and first-stage outputs: within 8.3e-6 V of SPICE in every run (median difference ~1e-7 V). The ML side
+  even reproduces SPICE's µV offsets from the rails (e.g. INV A=1: out 1.91e-6 V ML vs 1.95e-6 V SPICE).
+- Stack nodes: NAND2 00 x = 0.0894 V ML vs 0.0906 V SPICE (median), NAND2 10 x = 0.661 vs 0.662 V, NOR2 10
+  y = 0.290 vs 0.289 V, NOR2 11 y = 0.812 vs 0.812 V; largest single difference 7.9e-3 V (NOR2 10).
 
 ### Composition is exact; the error is the transistor models'
-- With single-FET SPICE as a perfect transistor model, the kcl sum reproduces the gate SPICE leakage to 1.2e-6 % in all
-  3,600 runs (naive sum: 0.016%, limited by SPICE node-voltage precision at |Vds| ~ 1e-7 V).
-- So every remaining error comes from the Part A models at the gates' operating points.
+- With single-FET SPICE as a perfect transistor model at the SPICE node voltages, the kcl sum reproduces the gate SPICE
+  leakage to 1.2e-6 % in all 3,600 runs (naive sum: 0.016%, limited by SPICE node-voltage precision at |Vds| ~ 1e-7 V).
+- Error budget: summing ≈ 0; solving the node voltages with the models ≈ 0 (0.430% vs 0.429%); so the ~0.4% median
+  error is the Part A models' error at the gates' operating points.
 
 ### Still to do
 - Error analysis: error vs temperature, vth0, VDD and per mechanism; why the bias is consistently negative.
-- "Internal node voltages from both": the ML side uses the SPICE node voltages, so they are recorded once; confirm
-  with the TA (open decision in CLAUDE.md).
+- The report must say that, per the TA, node voltages are solved separately for ML and SPICE, which differs from the
+  spec's step 4 wording.

@@ -1,27 +1,33 @@
 """Part B steps 3-4: ML gate leakage from the transistor models, gate results table and parity plot.
 
-    python scripts/04d_gate_ml.py                # needs data/gate_spice.csv (03) and models/ml/ (04b)
-    python scripts/04d_gate_ml.py --no-oracle    # skip the single-transistor SPICE composition check (~30 s)
+    python scripts/04d_gate_ml.py                # needs data/gate_spice.csv (03) and models/ml/ (04b); ~5 min
+    python scripts/04d_gate_ml.py --no-oracle    # skip the single-transistor SPICE composition check (~2 min)
 
-For every row of data/gate_spice.csv (18 gate/input cases x 200 corners) the transistor models predict each
-transistor's terminal currents at the SPICE node voltages, and leakml.gate_ml sums them into the gate leakage (TA
-definition). Gate SPICE currents are only used for the comparison, never as model input.
+For every (gate, inputs, corner) of data/gate_spice.csv (18 cases x 200 corners) the ML side solves its own output and
+internal node voltages with the transistor models (KCL at every node; TA ruling 2026-11-10), predicts every
+transistor's terminal currents there, and sums them into the gate leakage (TA definition, kcl rule). The ML side uses
+nothing from the gate SPICE run; SPICE is only compared against.
 
 Writes
-    data/gate_ml.csv                       one row per run: node voltages used (from SPICE, as spec step 4 says),
-                                           leak_spice, leak_ml (kcl rule), leak_ml_naive, leak_oracle, errors in %
-    results/tables/gate_results.csv        deliverable 6: per case SPICE median, ML median, bias, median error,
-                                           p95 error (+ mean / max error, naive-sum and oracle columns); last row = all
-    results/figures/gate_parity.png/.pdf   deliverable 7: ML vs SPICE leakage, log axes, all runs + one panel per gate
+    data/gate_ml.csv                         one row per run: node voltages from both sides (v_<net>_spice,
+                                             v_<net>_ml), leak_spice, leak_ml, comparison sums, errors in %
+    results/tables/gate_results.csv          deliverable 6: per case SPICE median, ML median, bias, median error,
+                                             p95 error (+ mean / max, the SPICE-node-voltage and oracle columns);
+                                             last row = all runs
+    results/tables/gate_node_voltages.csv    ML vs SPICE node voltages per case and net (median, |diff| median/max)
+    results/figures/gate_parity.png/.pdf     deliverable 7: ML vs SPICE leakage, log axes, all runs + one panel per gate
 
 Errors are relative, in %: err = (ML - SPICE) / SPICE * 100. bias = median of the signed error, med/p95/mean/max of
 |err|. "Accuracy" = 100 - mean |err| over all runs.
 
-leak_oracle (composition check): the same kcl sum with a 'perfect' transistor model, i.e. single-transistor SPICE at
-the same terminal voltages. It must match the gate SPICE leakage (it does, to ~1e-6 %); then all the ML error comes
-from the transistor models, not from the composition. leak_oracle_naive is the naive sum with the same perfect
-model: it is off by up to ~0.02 % when the output is high, because the ON PMOS then sits at |Vds| ~ 1e-7 V, below
-the precision of the SPICE node voltage. The kcl rule removes that sensitivity as well.
+Comparison columns (they split the error into its sources):
+    leak_ml_spicev  the same models and kcl sum at the SPICE node voltages (the method before the TA ruling): the
+                    difference to leak_ml is the effect of solving the node voltages with the models.
+    leak_oracle     kcl sum with a 'perfect' transistor model (single-transistor SPICE) at the SPICE node voltages.
+                    It must match the gate SPICE leakage (it does, to ~1e-6 %): the summing itself adds no error, so
+                    the ML error is the transistor models' (at their own or at SPICE's operating points).
+    leak_oracle_naive  naive sum with the perfect model: off by up to ~0.02 % when the output is high, because the ON
+                    PMOS sits at |Vds| ~ 1e-7 V, below the precision of the SPICE node voltage.
 """
 import argparse
 import sys
@@ -37,11 +43,13 @@ import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from leakml import REPO_ROOT  # noqa: E402
-from leakml.gate_ml import gate_ml, load_corners, spice_predictor  # noqa: E402
+from leakml.gate_ml import ALL_NETS, gate_ml, load_corners, spice_predictor  # noqa: E402
 from leakml.gates import GATE_ORDER, bits_str, cases, load_gate_spice  # noqa: E402
 
 # Oracle composition must reproduce the gate SPICE leakage; anything above this means a composition bug.
 ORACLE_TOL_PCT = 1e-3
+# Solved node voltages must satisfy KCL: largest |residual| relative to the gate leakage.
+KCL_RESIDUAL_TOL = 1e-4
 
 POINT = "#2a78d6"     # single series: categorical slot 1
 INK = "#0b0b0b"
@@ -64,8 +72,8 @@ def stats(g: pd.DataFrame) -> dict:
            "p95_err_pct": np.percentile(e.abs(), 95),
            "mean_err_pct": e.abs().mean(),
            "max_err_pct": e.abs().max(),
-           "naive_med_err_pct": g["err_naive_pct"].abs().median(),
-           "naive_p95_err_pct": np.percentile(g["err_naive_pct"].abs(), 95)}
+           "spicev_med_err_pct": g["err_spicev_pct"].abs().median(),
+           "spicev_p95_err_pct": np.percentile(g["err_spicev_pct"].abs(), 95)}
     if "err_oracle_pct" in g:
         out["oracle_max_err_pct"] = g["err_oracle_pct"].abs().max()
         out["oracle_naive_max_err_pct"] = g["err_oracle_naive_pct"].abs().max()
@@ -78,6 +86,20 @@ def results_table(df: pd.DataFrame) -> pd.DataFrame:
         g = df[(df["gate"] == gname) & (df["inputs"] == bits_str(bits))]
         rows.append({"gate": gname, "inputs": bits_str(bits), **stats(g)})
     rows.append({"gate": "all", "inputs": "all", **stats(df)})
+    return pd.DataFrame(rows)
+
+
+def node_voltage_table(df: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for gname, bits in cases():
+        g = df[(df["gate"] == gname) & (df["inputs"] == bits_str(bits))]
+        for net in ALL_NETS:
+            if g[f"v_{net}_ml"].isna().all():
+                continue
+            d = (g[f"v_{net}_ml"] - g[f"v_{net}_spice"]).abs()
+            rows.append({"gate": gname, "inputs": bits_str(bits), "net": net,
+                         "spice_median": g[f"v_{net}_spice"].median(), "ml_median": g[f"v_{net}_ml"].median(),
+                         "absdiff_median": d.median(), "absdiff_max": d.max()})
     return pd.DataFrame(rows)
 
 
@@ -107,7 +129,8 @@ def parity_plot(df: pd.DataFrame, path: Path) -> None:
         ax.set_xlabel("SPICE gate leakage (A)", fontsize=9, color=INK_2)
     for ax in axes[:, 0]:
         ax.set_ylabel("ML gate leakage (A)", fontsize=9, color=INK_2)
-    fig.suptitle("Part B: ML vs SPICE gate leakage, 200 PVT corners per case (line: ML = SPICE)",
+    fig.suptitle("Part B: ML vs SPICE gate leakage (ML-solved node voltages), 200 PVT corners per case "
+                 "(line: ML = SPICE)",
                  fontsize=11, color=INK, x=0.01, ha="left")
     fig.tight_layout()
     fig.savefig(path.with_suffix(".png"), dpi=200)
@@ -123,14 +146,20 @@ def main():
     spice = load_gate_spice()
     corners = load_corners()
     t0 = time.time()
-    df = gate_ml(spice, corners)
+    df = gate_ml(spice, corners)  # ML-solved node voltages
+    worst_res = df["kcl_residual_rel"].max()
+    print(f"ML node solve + composition of {len(df)} gate runs: {time.time() - t0:.1f}s, "
+          f"sweeps {df['solve_sweeps'].min()}-{df['solve_sweeps'].max()}, max KCL residual {worst_res:.1e} x leakage")
+    if not worst_res < KCL_RESIDUAL_TOL:
+        raise RuntimeError(f"solved node voltages leave a KCL residual of {worst_res:.3g} x the leakage")
+    sv = gate_ml(spice, corners, nodes="spice")  # same models at the SPICE node voltages, for the comparison
+    df["leak_ml_spicev"], df["leak_ml_spicev_naive"] = sv["leak_ml"], sv["leak_ml_naive"]
     df["err_pct"] = rel_err_pct(df["leak_ml"], df["leak_spice"])
-    df["err_naive_pct"] = rel_err_pct(df["leak_ml_naive"], df["leak_spice"])
-    print(f"ML composition of {len(df)} gate runs: {time.time() - t0:.1f}s")
+    df["err_spicev_pct"] = rel_err_pct(df["leak_ml_spicev"], df["leak_spice"])
 
     if not args.no_oracle:
         t0 = time.time()
-        orc = gate_ml(spice, corners, predictor=spice_predictor)
+        orc = gate_ml(spice, corners, predictor=spice_predictor, nodes="spice")
         df["leak_oracle"], df["leak_oracle_naive"] = orc["leak_ml"], orc["leak_ml_naive"]
         df["err_oracle_pct"] = rel_err_pct(df["leak_oracle"], df["leak_spice"])
         df["err_oracle_naive_pct"] = rel_err_pct(df["leak_oracle_naive"], df["leak_spice"])
@@ -141,7 +170,7 @@ def main():
             raise RuntimeError(f"composition with single-FET SPICE is off by {worst:.3g}% (> {ORACLE_TOL_PCT}%): "
                                "a gate definition or the leakage bookkeeping is wrong")
 
-    if df[["leak_ml", "leak_ml_naive"]].isna().any().any():
+    if df[["leak_ml", "leak_ml_naive", "leak_ml_spicev"]].isna().any().any():
         raise RuntimeError("NaN in ML leakage")
     df.to_csv(REPO_ROOT / "data" / "gate_ml.csv", index=False, float_format="%.12g")
 
@@ -150,6 +179,8 @@ def main():
     tab_dir.mkdir(parents=True, exist_ok=True)
     fig_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(tab_dir / "gate_results.csv", index=False, float_format="%.5g")
+    nodes = node_voltage_table(df)
+    nodes.to_csv(tab_dir / "gate_node_voltages.csv", index=False, float_format="%.6g")
     parity_plot(df, fig_dir / "gate_parity")
 
     with pd.option_context("display.width", 220, "display.float_format", "{:.3g}".format):
@@ -160,7 +191,11 @@ def main():
           f"median {e.median():.3f}%, p95 {np.percentile(e, 95):.2f}%, max {e.max():.2f}%")
     print(f"mean of the 18 per-case median errors {per_case['med_err_pct'].mean():.3f}%, "
           f"worst per-case p95 {per_case['p95_err_pct'].max():.2f}% "
-          f"(naive sum: {per_case['naive_med_err_pct'].mean():.3f}%, {per_case['naive_p95_err_pct'].max():.2f}%)")
+          f"(at SPICE node voltages: {per_case['spicev_med_err_pct'].mean():.3f}%, "
+          f"{per_case['spicev_p95_err_pct'].max():.2f}%)")
+    print(f"node voltages ML vs SPICE: outputs max |diff| "
+          f"{nodes[nodes.net.isin(['out', 'nand_out', 'nor_out'])]['absdiff_max'].max():.1e} V, "
+          f"stack nodes x/y max |diff| {nodes[nodes.net.isin(['x', 'y'])]['absdiff_max'].max():.1e} V")
 
 
 if __name__ == "__main__":

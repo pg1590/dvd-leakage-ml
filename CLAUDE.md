@@ -52,9 +52,11 @@ report the chosen one on the test set.
 
 **Part B — gates.** INV, NAND2, NOR2, AND2 (= NAND2+INV), OR2 (= NOR2+INV) → 18 gate/input cases × 200 random corners.
 A corner = one draw of VDD, T, NMOS params and PMOS params (all NMOS in a gate share one draw, all PMOS share another).
-SPICE the full gates (AND2/OR2 as complete gates). ML side: take the SPICE internal node voltages (x, y, NAND/NOR
-output) and output voltage → terminal voltages of each transistor → transistor models → sum into gate leakage.
-**Gate/circuit SPICE results are evaluation only — never use them for training.**
+SPICE the full gates (AND2/OR2 as complete gates). ML side (**TA ruling 2026-11-10: SPICE and ML work out their node
+voltages separately**): solve the output and internal node voltages (x, y, NAND/NOR output) with the transistor models
+(KCL at every node) → terminal voltages of each transistor → transistor models → sum into gate leakage. The ML side
+uses nothing from the gate SPICE run; SPICE node voltages are only compared against.
+**Gate/circuit SPICE results are evaluation only — never use them for training or as ML inputs.**
 
 **Part C — 3-bit CLA.** SPICE the full transistor netlist for all 128 vectors at the *same* 200 corners. ML side:
 logic-simulate to get each gate's inputs, call the gate model, sum the gate leakages. Only INV/NAND2/NOR2/AND2/OR2
@@ -72,7 +74,7 @@ scripts add `src` to `sys.path` themselves (see `scripts/01_gen_transistor_data.
 | `leakml.sampling` | `sample_corners(n, seed)` draws the Part B/C corners (vdd, temp, `n_*` and `p_*` process params). Use `config.yaml` → `seeds.corners` and `n_corners`. |
 | `leakml.fet_sim` | Part A single-transistor netlists and simulation |
 | `leakml.gates` | Parts B/C: `GATES` (each gate's transistors and the net on every terminal), `gate_netlist(gate, bits, corner)`, `simulate_gates(corners)`, `load_gate_spice()`. For the CLA use `fet_lines(gate, nets={'a': ..., 'b': ..., 'out': ...}, prefix='MU1_')` to place gate instances in one netlist (every input and `out` must be mapped; the prefix must start with `M`). |
-| `leakml.gate_ml` | Part B ML gate leakage: `gate_ml(load_gate_spice(), load_corners())` predicts every transistor at the SPICE node voltages and sums the gate leakage (kcl rule by default, `naive` too). `spice_predictor` swaps in single-FET SPICE as a perfect model. Part C gate model: `gate_leakage(gate, bits, corners)` → one leakage per corner id (from `data/gate_ml.csv`); `gate_leakage_lookup()` gives the whole table indexed by (gate, inputs, corner). |
+| `leakml.gate_ml` | Part B ML gate leakage: `gate_ml(load_gate_spice(), load_corners())` solves each gate's node voltages with the transistor models (`solve_node_voltages`, KCL), predicts every transistor there and sums the gate leakage (kcl rule by default, `naive` too). `nodes="spice"` uses the SPICE node voltages instead (comparison only). `spice_predictor` swaps in single-FET SPICE as a perfect model. Part C gate model: `gate_leakage(gate, bits, corners)` → one leakage per corner id (from `data/gate_ml.csv`); `gate_leakage_lookup()` gives the whole table indexed by (gate, inputs, corner). |
 | `leakml.predict` | Part A transistor models for Parts B/C. `predict_fet(dev, vd, vg, vs, vb, vdd, temp, w, vth0, toxe, ndep, u0, xj)` picks ON/OFF from vg and returns `{'id','ig','is','ib'}` (into the device, arrays OK). `predict_case(case, df)` if you know the case. Models live in `models/ml/<case>.joblib`. |
 | `leakml.transistor_ml` | Part A ML internals: `features`, `split_indices`, `metrics`, the four model types (`MODEL_TYPES`). |
 
@@ -97,10 +99,11 @@ Scripts (run in order from the repo root):
    models to `models/ml/`, the comparison/test tables to `results/tables/` and parity plots to `results/figures/`.
 7. `python scripts/04c_check_models_in_gates.py` (evaluation only) runs the transistor models inside the Part B gates
    and writes `results/tables/partA_models_in_gates.csv`.
-8. `python scripts/04d_gate_ml.py` (Part B steps 3–4) writes the ML gate leakage per run (`data/gate_ml.csv`), the gate
-   results table (`results/tables/gate_results.csv`, deliverable 6) and the parity plot
-   (`results/figures/gate_parity.png/.pdf`, deliverable 7). It also re-checks the composition with single-FET SPICE
-   (~2 min; `--no-oracle` skips it).
+8. `python scripts/04d_gate_ml.py` (Part B steps 3–4, ~5 min) solves the ML node voltages and writes the ML gate leakage
+   per run with the node voltages from both sides (`data/gate_ml.csv`), the gate results table
+   (`results/tables/gate_results.csv`, deliverable 6), the ML-vs-SPICE node-voltage table
+   (`results/tables/gate_node_voltages.csv`) and the parity plot (`results/figures/gate_parity.png/.pdf`, deliverable 7).
+   It also re-checks the composition with single-FET SPICE (~2 min of the 5; `--no-oracle` skips it).
 
 ## Data facts (from the generated CSVs)
 
@@ -116,13 +119,20 @@ Scripts (run in order from the repo root):
 
 - Chosen model: physics-structured MLP for all four cases (test median error 0.07–0.53%; id+ig+is+ib = 0 exactly).
   Details and numbers: `docs/report_notes.md` → "Part A ML".
-- Gate and body must be at the rail of the training case; pass the SPICE node voltages for Vd/Vs as they are
-  (`predict_fet` snaps rails and clips ~1e-5 V overshoots). Widths come from `config.yaml` → `gate_sizing`.
+- Gate and body must be at the rail of the training case; pass the node voltages for Vd/Vs as they are (`predict_fet`
+  snaps rails and clips ~1e-5 V overshoots). In Part B these are the ML-solved node voltages
+  (`leakml.gate_ml.solve_node_voltages`), not SPICE's. Widths come from `config.yaml` → `gate_sizing`.
 - **Composition rule:** an ON transistor inside a gate sits at |Vds| ~ 1e-6..1e-4 V, where its predicted id/is are
   ill-conditioned. For a transistor whose drain and source are both at VDD potential (on the rail, a high input, or a
   node joined to them through |Vds| < 1 mV), count its drain + source current as −(ig + ib) (its own KCL), not the
   predicted id + is. Naive terminal sum: 1.2% mean median gate error (p95 up to 12%); with this rule 0.43% (p95 ≤ 2.4%).
-  Reference implementation: `scripts/04c_check_models_in_gates.py`.
+  Reference implementation: `scripts/04c_check_models_in_gates.py`; Part B uses it in `leakml.gate_ml.compose`.
+
+## Updates from teammates (read before working on your part)
+
+Notes for each teammate (and their Claude) about changes that affect them, newest first, in `docs/updates/`:
+- `docs/updates/2026-11-10_kiruba_part_b_ml_node_voltages.md`: Part B ML side now solves its own node voltages
+  (TA ruling); what changes for Parts A, C and the report.
 
 ## Hard rules
 
@@ -181,9 +191,7 @@ hardcode them. Use the same widths in the SPICE netlists and in the ML transisto
 
 ## Open decisions (resolve, then move into docs/decisions.md)
 
-- Spec Part B asks to record "the internal node voltages from both" (SPICE and ML). The ML side takes its node voltages
-  from SPICE (spec step 4), so `data/gate_ml.csv` records the SPICE values as the ML-side voltages. Confirm with the TA
-  (Kiruba).
+- None right now. Add new ones here.
 
 ## Timeline
 
