@@ -149,7 +149,67 @@ Code: `src/leakml/gates.py` (gate definitions, netlists, SPICE), `src/leakml/gat
 - Error budget: summing ≈ 0; solving the node voltages with the models ≈ 0 (0.430% vs 0.429%); so the ~0.4% median
   error is the Part A models' error at the gates' operating points.
 
-### Still to do
-- Error analysis: error vs temperature, vth0, VDD and per mechanism; why the bias is consistently negative.
+### Error analysis (`scripts/04e_gate_error_analysis.py`)
+Figures: `results/figures/gate_error_vs_corner.png`, `results/figures/gate_error_breakdown.png`. Tables:
+`results/tables/gate_error_vs_corner.csv` (Spearman ρ), `gate_error_by_bin.csv`, `gate_error_breakdown.csv`,
+`gate_worst_runs.csv`; per run: `data/gate_error_decomposition.csv`.
+
+Method: at the gates' operating points, every transistor's currents are predicted twice: by the Part A models and by
+single-transistor SPICE (exact, see the composition check). The kcl sum is linear in the currents, so each run's error
+splits exactly into one term per (Part A case, current); the same weights on the SPICE currents give the leakage
+mechanism shares (gate-oxide tunnelling = Ig terms, body/junction = Ib, channel/subthreshold = Id/Is). This is done at
+the SPICE node voltages, whose error differs from the final one by 0.001 pp on average, so the attribution carries over.
+
+**What the leakage is.** Gate-oxide tunnelling is 96.6–99.98% of the leakage (median over corners) in every case,
+almost all of it through the ON transistors (86.9–99.97%). Subthreshold (channel) current is a median 1% overall, but 9.4% at T > 100 °C, 24% for INV 1 /
+NAND2 11 at T > 100 °C, and up to 68% in single runs. Body/junction leakage is negligible (median 0.003%,
+at most 2.1% in single runs). This matches the
+Part A trends: Ig is almost temperature-independent, while subthreshold current rises ×197 (NMOS) from −40 to 125 °C.
+
+**Where the error comes from.** Almost all of it is the ON transistors' gate-current models:
+
+| Source | mean \|contribution\| (pp) | mean contribution (pp) |
+|---|---|---|
+| PMOS ON gate tunnelling | 0.313 | −0.199 |
+| NMOS ON gate tunnelling | 0.299 | −0.075 |
+| NMOS OFF channel (subthreshold) | 0.039 | +0.023 |
+| PMOS OFF channel (subthreshold) | 0.024 | +0.006 |
+
+At the gates' operating points the ON transistors' Ig models have a relative error of median −0.21% / |e| 0.48% /
+p95 2.25% (NMOS ON) and −0.26% / 0.42% / 2.04% (PMOS ON). **That is why every gate case has a small negative bias
+(−0.05% to −0.33%):** both ON-device Ig models read slightly low, and Ig is ~90% of every gate's leakage. The OFF
+devices' subthreshold models are accurate: even at hot corners, where the channel share is largest, the gate error is
+smallest.
+
+**Where the errors are largest (corner conditions).**
+- Temperature: the signed error rises with T (Spearman ρ = +0.45): median −0.46 to −0.56% below 26 °C, −0.08% at
+  59–92 °C, +0.29% at 92–125 °C. |error| is larger when cold: median 0.55–0.57% and p95 2.1–2.3% below 26 °C vs
+  0.31–0.37% and 1.1% above 59 °C. Physically gate tunnelling hardly depends on temperature, so this trend is a fitting
+  residual of the Ig models, not physics.
+- VDD: low VDD is worse: 0.81–0.87 V median |error| 0.53%, p95 2.36% vs 0.41% and 1.13% at 0.93–0.99 V. NMOS ON Ig
+  error tracks VDD most (ρ with |e| −0.33; median |e| 0.73% at low VDD vs 0.30% at high VDD).
+- vth0: high |vth0| is worse. Highest PMOS |vth0| bin: median |error| 0.62%, p95 2.33%, bias −0.39% (PMOS ON Ig bias
+  −0.90% there). Highest NMOS vth0 bin: 0.54%, p95 2.25%.
+- toxe, ndep, u0, xj: weak (|ρ| ≤ 0.11 with |error| overall).
+- The 20 worst runs (max 3.73%, NOR2 11) all come from 6 corners, all at VDD ≤ 0.87 V and mostly with vth0 +5…+9%
+  (e.g. corner 104: 95 °C, VDD 0.827 V, NMOS vth0 +9% → +2.9…+3.7% in every gate whose leakage is NMOS ON gate current; corner 41:
+  5 °C, 0.847 V, both vth0 +9% → −3.5…−3.7% in every gate whose leakage is PMOS ON gate current). **The error is a property of the corner (the transistor
+  model at that PVT point), not of the gate topology:** the same ON device at the same corner gives the same relative
+  error in every gate that contains it. These corners lie near the low-VDD/high-vth0 edge of the sampled box, where
+  training data are sparsest.
+
+**Which gates and inputs.** Cases whose leakage is one device type's gate current (INV 0, NAND2 00/10: PMOS ON
+≥ 98.7%; NOR2 10/11: NMOS ON ≥ 97%) have the largest p95 (2.05–2.42%). Cases where NMOS ON and PMOS ON gate currents
+share the leakage (NAND2 01, NOR2 01, AND2, OR2) are lower (p95 1.27–1.99%; AND2 11 best at median 0.33%), because the
+two models' errors partly cancel.
+
+**Implication for Part C.** Errors of the same corner have the same sign in every gate, so they do not average out over
+the CLA's 39 gates: expect the CLA error to be about the gate-level error (~0.4% median, a few % worst case) plus the
+loading/non-ideal-input effects the spec mentions.
+
+**Limitations and improvements.**
+- Accuracy is limited by the ON transistors' Ig models at Vds ≈ 0 near the rails. Improvements: more training samples
+  there at low VDD, high |vth0| and low temperature; or a dedicated Ig model for ON devices with Vd ≈ Vs at a rail.
+- The inner inverter of AND2/OR2 is evaluated with its gate exactly at the rail (models exist only there).
 - The report must say that, per the TA, node voltages are solved separately for ML and SPICE, which differs from the
   spec's step 4 wording.

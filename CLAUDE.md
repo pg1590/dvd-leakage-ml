@@ -104,6 +104,9 @@ Scripts (run in order from the repo root):
    (`results/tables/gate_results.csv`, deliverable 6), the ML-vs-SPICE node-voltage table
    (`results/tables/gate_node_voltages.csv`) and the parity plot (`results/figures/gate_parity.png/.pdf`, deliverable 7).
    It also re-checks the composition with single-FET SPICE (~2 min of the 5; `--no-oracle` skips it).
+9. `python scripts/04e_gate_error_analysis.py` (Part B error analysis, ~2.5 min) writes the error vs corner tables and
+   figure, the per-source error decomposition (`data/gate_error_decomposition.csv`, `results/tables/gate_error_breakdown.csv`,
+   `results/figures/gate_error_breakdown.png`) and the worst runs. Findings: `docs/report_notes.md` → Part B → Error analysis.
 
 ## Data facts (from the generated CSVs)
 

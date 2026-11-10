@@ -139,6 +139,12 @@ def _is_on(f, val: dict) -> bool:
     return bool(g) if f.dev == "nmos" else not g
 
 
+def fet_cases(gate: Gate, bits: tuple) -> dict:
+    """{transistor name: Part A case ('nmos_on', 'pmos_off', ...)} for one input combination."""
+    val = _logic_values(gate, bits)
+    return {f.name: f"{f.dev}_{'on' if _is_on(f, val) else 'off'}" for f in gate.fets}
+
+
 def initial_guess(gate: Gate, bits: tuple, V: dict) -> dict:
     """Starting node voltages: logic levels for outputs; a stack node takes the voltage of the node an ON transistor
     joins it to; anything else starts at VDD/2."""
@@ -242,6 +248,28 @@ def vdd_potential_nets(gate: Gate, bits: tuple, V: dict, small_vds: float = SMAL
             at[f.d] = at[f.d] | (short & at[f.s])
             at[f.s] = at[f.s] | (short & at[f.d])
     return at
+
+
+def kcl_coefficients(gate: Gate, bits: tuple, V: dict) -> dict:
+    """The kcl sum written as weights on each transistor current: leak = sum over fets and k of coef[fet][k] * I[fet][k].
+
+    Returns {fet name: {'id','ig','is','ib': per-run array of 0/+1/-1}}. Same rule as `compose(..., "kcl")`; used by
+    the error analysis to say which transistor and which current a gate's leakage (and its error) comes from. In this
+    form an ON device whose drain and source are both at VDD contributes -(ig + ib): its gate-oxide and junction
+    current, which is physically what leaks through it.
+    """
+    n = len(V["vdd"])
+    at = vdd_potential_nets(gate, bits, V)
+    out = {}
+    for f in gate.fets:
+        both = at[f.d] & at[f.s]
+        c = {k: np.zeros(n) for k in CURRENTS}
+        c["id"] += np.where(both, 0.0, at[f.d])
+        c["is"] += np.where(both, 0.0, at[f.s])
+        c["ig"] += np.where(both, -1.0, 0.0) + at[f.g]
+        c["ib"] += np.where(both, -1.0, 0.0) + at[f.b]
+        out[f.name] = c
+    return out
 
 
 def compose(gate: Gate, bits: tuple, V: dict, I: dict, method: str = "kcl") -> np.ndarray:
